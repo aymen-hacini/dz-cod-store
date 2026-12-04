@@ -1,0 +1,73 @@
+import { notFound } from "next/navigation";
+import { Gallery } from "@/components/store/Gallery";
+import { OrderForm } from "@/components/store/OrderForm";
+import { StickyOrderBar } from "@/components/store/StickyOrderBar";
+import { TrustBadges } from "@/components/store/Footer";
+import { getProductBySlug } from "@/server/services/catalog";
+import { getSettings } from "@/server/services/settings";
+import { formWilayas } from "@/lib/storefront";
+import { dzd } from "@/lib/format";
+
+type Props = { params: Promise<{ slug: string }> };
+
+const load = (slug: string) => getProductBySlug(decodeURIComponent(slug)).catch(() => null);
+
+export async function generateMetadata({ params }: Props) {
+  const p = await load((await params).slug);
+  if (!p) return { title: "منتج" };
+  return { title: p.name, description: p.shortDescription ?? undefined, openGraph: { images: p.images.slice(0, 1) } };
+}
+
+export default async function ProductPage({ params }: Props) {
+  const p = await load((await params).slug);
+  if (!p) notFound();
+  const [wilayas, settings] = await Promise.all([formWilayas(), getSettings()]);
+  const off = p.comparePrice && p.comparePrice > p.price ? Math.round((1 - p.price / p.comparePrice) * 100) : 0;
+
+  return (
+    <div className="pb-24">
+      <div className="mx-auto max-w-6xl px-4 pt-6 grid gap-8 lg:grid-cols-2">
+        <Gallery images={p.images} alt={p.name} />
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold leading-snug">{p.name}</h1>
+          <div className="mt-3 flex items-center gap-3">
+            <span className="text-3xl font-extrabold text-brand-ink">{dzd(p.price)}</span>
+            {off > 0 && (
+              <>
+                <span className="text-lg text-stone-400 line-through">{dzd(p.comparePrice)}</span>
+                <span className="rounded-full bg-red-600 text-white text-sm font-bold px-2.5 py-0.5">-{off}%</span>
+              </>
+            )}
+          </div>
+          {p.shortDescription && <p className="mt-4 text-stone-700 leading-relaxed">{p.shortDescription}</p>}
+          <div className="mt-6"><TrustBadges /></div>
+          {/* On large screens the form sits next to the gallery */}
+          <div className="mt-6 hidden lg:block">
+            <OrderForm formId="order-form-desktop" product={p} wilayas={wilayas} askCommune={settings.askCommune} allowDesk={settings.allowDesk} />
+          </div>
+        </div>
+      </div>
+
+      {p.description && (
+        <section className="mx-auto max-w-3xl px-4 mt-10">
+          <h2 className="text-xl font-extrabold mb-3">وصف المنتج</h2>
+          <div className="whitespace-pre-line leading-loose text-stone-700">{p.description}</div>
+        </section>
+      )}
+
+      {p.contentImages.length > 0 && (
+        <section className="mx-auto max-w-xl mt-8">
+          {p.contentImages.map((src, i) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={src + i} src={src} alt="" loading={i < 2 ? "eager" : "lazy"} className="w-full block" />
+          ))}
+        </section>
+      )}
+
+      <div className="mx-auto max-w-xl px-4 mt-8 lg:hidden">
+        <OrderForm product={p} wilayas={wilayas} askCommune={settings.askCommune} allowDesk={settings.allowDesk} />
+      </div>
+      <div className="lg:hidden"><StickyOrderBar /></div>
+    </div>
+  );
+}
