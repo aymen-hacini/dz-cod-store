@@ -7,7 +7,9 @@ export function databaseUrl(kind: "runtime" | "migrate" = "runtime") {
   const raw =
     kind === "migrate"
       ? env.DATABASE_URL_MIGRATE || env.DATABASE_URL || env.POSTGRES_URL_NON_POOLING || env.POSTGRES_URL
-      : env.DATABASE_URL || env.POSTGRES_URL || env.POSTGRES_URL_NON_POOLING;
+      : // Session/direct connection first: postgres.js pipelines queries on one
+      // connection, which the Supabase transaction pooler (port 6543) mixes up.
+      env.DATABASE_URL || env.POSTGRES_URL_NON_POOLING || env.POSTGRES_URL;
   if (!raw) throw new Error("No database URL: set DATABASE_URL (or connect Supabase in Vercel)");
   const url = new URL(raw);
   const ssl = url.searchParams.get("sslmode");
