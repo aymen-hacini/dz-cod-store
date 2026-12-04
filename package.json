@@ -11,7 +11,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
     "typecheck": "tsc --noEmit",
-    "db:setup": "drizzle-kit migrate && tsx scripts/seed.ts",
+    "db:setup": "tsx scripts/db-doctor.ts && drizzle-kit migrate && tsx scripts/seed.ts",
     "build:vercel": "npm run db:setup && next build"
   },
   "dependencies": {
