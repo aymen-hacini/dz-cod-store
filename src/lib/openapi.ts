@@ -375,7 +375,7 @@ export function openapiSpec(baseUrl: string) {
         delete: { tags: ["Admin: Protection"], ...admin, summary: "Unblock", responses: { "200": json({}) } },
       },
       "/admin/landing-pages/ai": {
-        post: { tags: ["Admin: Catalog"], ...admin, summary: "Write a landing page draft in Algerian Arabic with AI (not saved)", description: "Needs ANTHROPIC_API_KEY. Returns {title, slug, productId, headline, content} ready for POST /admin/landing-pages.", requestBody: body({ type: "object", properties: { productId: { type: "integer" }, angle: { type: "string", enum: ["benefits", "problem", "offer", "gift", "premium"] }, notes: { type: "string" }, reviews: { type: "boolean" } }, required: ["productId"] }), responses: { "200": json({}) } },
+        post: { tags: ["Admin: Catalog"], ...admin, summary: "Write a landing page draft in Algerian Arabic with AI (not saved)", description: "Needs GEMINI_API_KEY (Google Gemini). Returns {title, slug, productId, headline, content} ready for POST /admin/landing-pages.", requestBody: body({ type: "object", properties: { productId: { type: "integer" }, angle: { type: "string", enum: ["benefits", "problem", "offer", "gift", "premium"] }, notes: { type: "string" }, reviews: { type: "boolean" } }, required: ["productId"] }), responses: { "200": json({}) } },
       },
       "/admin/pixels/test": {
         post: { tags: ["Admin: Integrations"], ...admin, summary: "Send a server-side test event to the pixels of a product / landing page (or the store-wide ones)", requestBody: body({ type: "object", properties: { productId: { type: "integer" }, landingPageId: { type: "integer" } } }), responses: { "200": json({}) } },

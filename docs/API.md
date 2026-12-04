@@ -192,4 +192,4 @@ Server-side events: `POST /api/v1/events` (PageView, ViewContent, InitiateChecko
 - Checkout accepts `website` (honeypot, must be empty) and `elapsedMs`.
 
 ### AI landing pages
-`POST /api/v1/admin/landing-pages/ai` writes a draft in Algerian Arabic with Claude (`claude-opus-5-5`). Needs `ANTHROPIC_API_KEY`.
+`POST /api/v1/admin/landing-pages/ai` writes a draft in Algerian Arabic with Google Gemini (`gemini-3.8-flash`, override with `GEMINI_MODEL`). Needs `GEMINI_API_KEY` (free key: https://aistudio.google.com/apikey).

@@ -1,16 +1,16 @@
 /**
  * AI landing page builder: writes a full sales page in Algerian Arabic (Darja) for one product,
- * with Claude (Anthropic API). Needs ANTHROPIC_API_KEY in the environment.
+ * with Google Gemini. Needs GEMINI_API_KEY (free key from https://aistudio.google.com/apikey).
  */
-import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { ApiError as GenAIError, GoogleGenAI, type Part } from "@google/genai";
 import { z } from "zod/v4";
 import { eq } from "drizzle-orm";
 import { db, t } from "@/db";
 import { slugify } from "@/lib/format";
 import { ApiError, notFound } from "../errors";
 
-const MODEL = "claude-opus-5-5";
+/** Override with GEMINI_MODEL if Google retires this one. */
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 
 export const aiLandingInput = z.object({
   productId: z.number().int().positive(),
@@ -66,9 +66,23 @@ const ANGLES: Record<z.infer<typeof aiLandingInput>["angle"], string> = {
   offer: "ركز على العرض والسعر والتخفيض والكمية المحدودة.",
 };
 
-export async function generateLanding(input: z.infer<typeof aiLandingInput>, useImages = true): Promise<GeneratedLanding> {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    throw new ApiError(503, "ai_not_configured", "أضف مفتاح ANTHROPIC_API_KEY في إعدادات Vercel لتفعيل منشئ الصفحات بالذكاء الاصطناعي");
+async function imagePart(url: string): Promise<Part | null> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    const type = res.headers.get("content-type") ?? "";
+    if (!res.ok || !type.startsWith("image/")) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > 6_000_000) return null;
+    return { inlineData: { mimeType: type.split(";")[0], data: buf.toString("base64") } };
+  } catch {
+    return null;
+  }
+}
+
+export async function generateLanding(input: z.infer<typeof aiLandingInput>): Promise<GeneratedLanding> {
+  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+  if (!apiKey) {
+    throw new ApiError(503, "ai_not_configured", "أضف مفتاح GEMINI_API_KEY في إعدادات Vercel لتفعيل منشئ الصفحات بالذكاء الاصطناعي");
   }
   const [p] = await db.select().from(t.products).where(eq(t.products.id, input.productId));
   if (!p) throw notFound("المنتج");
@@ -84,42 +98,46 @@ export async function generateLanding(input: z.infer<typeof aiLandingInput>, use
     .filter(Boolean)
     .join("\n");
 
-  // Product photos help Claude describe the product accurately (public https URLs only).
-  const images = useImages ? [...p.images, ...p.contentImages].filter((u) => /^https:\/\//.test(u)).slice(0, 4) : [];
+  // Product photos help the model describe the product accurately.
+  const urls = [...p.images, ...p.contentImages].filter((u) => /^https:\/\//.test(u)).slice(0, 4);
+  const images = (await Promise.all(urls.map(imagePart))).filter((x): x is Part => !!x);
 
-  const content: Anthropic.Beta.BetaContentBlockParam[] = [
-    ...images.map((url) => ({ type: "image" as const, source: { type: "url" as const, url } })),
-    {
-      type: "text",
-      text: `اكتب صفحة هبوط كاملة لهذا المنتج.\n\n${facts}\n\nالزاوية: ${ANGLES[input.angle]}\n${input.reviews ? "أضف 3 آراء زبائن." : "لا تضف آراء زبائن (reviews فارغة)."}${input.notes ? `\n\nملاحظات صاحب المتجر:\n${input.notes}` : ""}`,
-    },
-  ];
+  const prompt = `اكتب صفحة هبوط كاملة لهذا المنتج.\n\n${facts}\n\nالزاوية: ${ANGLES[input.angle]}\n${input.reviews ? "أضف 3 آراء زبائن." : "لا تضف آراء زبائن (reviews فارغة)."}${input.notes ? `\n\nملاحظات صاحب المتجر:\n${input.notes}` : ""}`;
 
-  const client = new Anthropic();
-  let res;
+  const ai = new GoogleGenAI({ apiKey });
+  let text: string | undefined;
   try {
-    res = await client.beta.messages.parse({
+    const res = await ai.models.generateContent({
       model: MODEL,
-      max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "medium", format: betaZodOutputFormat(Page) },
-      system: SYSTEM,
-      messages: [{ role: "user", content }],
+      contents: [{ role: "user", parts: [...images, { text: prompt }] }],
+      config: {
+        systemInstruction: SYSTEM,
+        responseMimeType: "application/json",
+        responseJsonSchema: z.toJSONSchema(Page),
+        temperature: 0.8,
+        maxOutputTokens: 16000,
+      },
     });
+    if (res.promptFeedback?.blockReason) throw new ApiError(422, "ai_refused", "رفض الذكاء الاصطناعي كتابة هذه الصفحة، غيّر الوصف أو الملاحظات");
+    text = res.text;
   } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) throw new ApiError(400, "ai_auth", "مفتاح ANTHROPIC_API_KEY غير صحيح");
-    if (e instanceof Anthropic.RateLimitError) throw new ApiError(429, "ai_rate_limited", "الذكاء الاصطناعي مشغول، أعد المحاولة بعد دقيقة");
-    if (e instanceof Anthropic.BadRequestError && images.length && /image/i.test(e.message)) {
-      // An image URL could not be fetched: retry with text only.
-      return generateLanding(input, false);
+    if (e instanceof ApiError) throw e;
+    if (e instanceof GenAIError) {
+      if (e.status === 400 && /api key/i.test(e.message)) throw new ApiError(400, "ai_auth", "مفتاح GEMINI_API_KEY غير صحيح");
+      if (e.status === 401 || e.status === 403) throw new ApiError(400, "ai_auth", "مفتاح GEMINI_API_KEY غير صحيح أو غير مفعل");
+      if (e.status === 429) throw new ApiError(429, "ai_rate_limited", "وصلت لحد الاستعمال المجاني لـ Gemini، أعد المحاولة بعد دقيقة");
+      if (e.status === 404) throw new ApiError(502, "ai_error", `النموذج ${MODEL} غير متوفر. ضع اسم نموذج آخر في GEMINI_MODEL`);
+      throw new ApiError(502, "ai_error", `خطأ من Gemini: ${e.message.slice(0, 200)}`);
     }
-    if (e instanceof Anthropic.APIError) throw new ApiError(502, "ai_error", `خطأ من الذكاء الاصطناعي: ${e.message}`);
-    throw e;
+    throw new ApiError(502, "ai_error", `تعذر الاتصال بـ Gemini: ${(e as Error).message}`);
   }
-  if (res.stop_reason === "refusal") throw new ApiError(422, "ai_refused", "رفض الذكاء الاصطناعي كتابة هذه الصفحة، غيّر الوصف أو الملاحظات");
-  const page = res.parsed_output;
-  if (!page) throw new ApiError(502, "ai_error", "لم يكتمل الرد، أعد المحاولة");
+
+  let page: z.infer<typeof Page>;
+  try {
+    page = Page.parse(JSON.parse(text ?? ""));
+  } catch {
+    throw new ApiError(502, "ai_error", "لم يكتمل رد الذكاء الاصطناعي، أعد المحاولة");
+  }
 
   return {
     title: page.title,
