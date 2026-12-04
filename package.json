@@ -11,8 +11,9 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
     "typecheck": "tsc --noEmit",
-    "db:setup": "tsx scripts/db-doctor.ts && drizzle-kit migrate && tsx scripts/seed.ts",
-    "build:vercel": "npm run db:setup && next build"
+    "db:setup": "tsx scripts/db-doctor.ts && tsx scripts/migrate.ts && tsx scripts/seed.ts",
+    "build:vercel": "npm run db:setup && next build",
+    "db:migrate:deploy": "tsx scripts/migrate.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1184.0",

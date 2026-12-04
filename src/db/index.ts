@@ -11,12 +11,13 @@ const client =
   globalForDb.pg ??
   postgres(conn.url, {
     ssl: conn.ssl,
-    // Small pool per serverless instance; no prepared statements or type
-    // introspection so it also works behind a pooler.
-    max: 3,
+    // The Supabase session pooler allows only 15 clients for the whole project,
+    // so each serverless instance keeps at most 2 and releases them after 5s idle.
+    // No prepared statements or type introspection so it also works behind a pooler.
+    max: 2,
     prepare: false,
     fetch_types: false,
-    idle_timeout: 20,
+    idle_timeout: 5,
     connect_timeout: 10,
   });
 if (process.env.NODE_ENV !== "production") globalForDb.pg = client;
