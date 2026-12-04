@@ -22,6 +22,8 @@ export type OrderRow = {
   carrier: string | null;
   trackingNumber: string | null;
   carrierStatus?: string | null;
+  riskScore?: number;
+  riskReasons?: string[];
   note: string | null;
   callAttempts: number;
   products: string | null;
@@ -35,6 +37,17 @@ const TABS: (OrderStatus | "all")[] = ["all", "pending", "callback", "confirmed"
 
 export function waLink(phone: string) {
   return `https://wa.me/213${phone.replace(/^0/, "")}`;
+}
+
+/** Fake-order risk computed at checkout. Hidden when low. */
+export function RiskBadge({ score = 0, reasons = [] }: { score?: number; reasons?: string[] }) {
+  if (score < 30) return null;
+  const high = score >= 60;
+  return (
+    <div title={reasons.join("\n")} className={cx("mt-0.5 inline-block rounded px-1.5 text-[11px] font-bold", high ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800")}>
+      {high ? "⚠ خطر مرتفع" : "مشبوه"} {score}%
+    </div>
+  );
 }
 
 export function StatusBadge({ s }: { s: OrderStatus }) {
@@ -302,6 +315,7 @@ export function OrdersPanel() {
                         <a href={waLink(r.phone)} target="_blank" rel="noreferrer" className="rounded bg-green-100 px-1.5 text-[11px] font-bold text-green-700">WA</a>
                       </div>
                       {r.callAttempts > 0 && <div className="text-[11px] text-sky-700">محاولات الاتصال: {r.callAttempts}</div>}
+                      <RiskBadge score={r.riskScore} reasons={r.riskReasons} />
                     </td>
                     <td className="max-w-40 truncate text-xs">{r.products}</td>
                     <td className="font-bold whitespace-nowrap">{dzd(r.total)}</td>

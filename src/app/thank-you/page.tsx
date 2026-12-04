@@ -2,13 +2,27 @@ import Link from "next/link";
 import { getSettings } from "@/server/services/settings";
 import { brandStyle } from "@/lib/storefront";
 import { ThankYouDetails } from "./details";
-import { StorePixels } from "@/components/store/StorePixels";
+import { ProductPixels, StorePixels } from "@/components/store/StorePixels";
+import { eq } from "drizzle-orm";
+import { db, t } from "@/db";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "شكرا لطلبك", robots: { index: false } };
 
-export default async function ThankYou() {
-  const s = await getSettings();
+async function orderProduct(id: number) {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const [r] = await db
+    .select({ productId: t.orderItems.productId, name: t.orderItems.productName, landingPageId: t.orders.landingPageId })
+    .from(t.orders)
+    .innerJoin(t.orderItems, eq(t.orderItems.orderId, t.orders.id))
+    .where(eq(t.orders.id, id))
+    .limit(1)
+    .catch(() => []);
+  return r?.productId ? r : null;
+}
+
+export default async function ThankYou({ searchParams }: { searchParams: Promise<{ order?: string }> }) {
+  const [s, op] = await Promise.all([getSettings(), searchParams.then((q) => orderProduct(Number(q.order)))]);
   return (
     <div style={brandStyle(s.primaryColor)} className="flex-1 grid place-items-center px-4 py-16">
       <div className="w-full max-w-md rounded-[28px] border border-brand/15 bg-white p-8 text-center shadow-[0_24px_60px_-28px_rgba(36,71,245,0.45)]">
@@ -21,7 +35,7 @@ export default async function ThankYou() {
             لأي استفسار: <a className="num font-bold" href={`tel:${s.phone}`}>{s.phone}</a>
           </p>
         )}
-        <StorePixels />
+        {op ? <ProductPixels productId={op.productId!} landingPageId={op.landingPageId} productName={op.name} /> : <StorePixels />}
         <Link href="/" className="mt-6 inline-block rounded-2xl bg-brand px-6 py-3 font-bold text-white hover:bg-brand-deep">مواصلة التسوق</Link>
       </div>
     </div>

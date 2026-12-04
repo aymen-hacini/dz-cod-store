@@ -5,13 +5,14 @@ import { Button, useToast } from "./ui";
 
 export type Integrations = {
   carriers: {
-    dhd: { enabled: boolean; token: string; autoValidate: boolean };
+    dhd: { enabled: boolean; token: string; domain: string; autoValidate: boolean };
     zr_express: { enabled: boolean; token: string; key: string };
     yalidine: { enabled: boolean; apiId: string; apiToken: string; fromWilaya: number };
   };
-  pixels: { metaPixelId: string; tiktokPixelId: string; gaId: string };
+  pixels: { metaPixelId: string; tiktokPixelId: string; gaId: string; metaToken: string; metaTestCode: string; tiktokToken: string; tiktokTestCode: string };
   sheets: { enabled: boolean; webhookUrl: string };
   telegram: { enabled: boolean; botToken: string; chatId: string };
+  fraud: { blockScore: number; maxOrdersPerIpPerDay: number; maxOrdersPerPhonePerDay: number; autoBlacklistSpam: boolean; blockedMessage: string };
   lastTrackingSync: string | null;
 };
 
@@ -37,7 +38,7 @@ export function useIntegrations() {
   return { data, setData, save };
 }
 
-export function TestButton({ target, label = "اختبار الاتصال" }: { target: "dhd" | "zr_express" | "yalidine" | "telegram" | "sheets"; label?: string }) {
+export function TestButton({ target, label = "اختبار الاتصال", before }: { target: "dhd" | "zr_express" | "yalidine" | "telegram" | "sheets"; label?: string; before?: () => Promise<unknown> }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   return (
@@ -47,6 +48,7 @@ export function TestButton({ target, label = "اختبار الاتصال" }: { 
       onClick={async () => {
         setBusy(true);
         try {
+          if (before && (await before()) === false) return;
           await api("/admin/integrations/test", { method: "POST", json: { target } });
           toast("الاتصال يعمل ✓");
         } catch (e) {

@@ -26,6 +26,10 @@ type Order = {
   status: OrderStatus;
   carrier: string | null;
   trackingNumber: string | null;
+  carrierStatus?: string | null;
+  ip?: string | null;
+  riskScore?: number;
+  riskReasons?: string[];
   note: string | null;
   customerNote: string | null;
   source: string | null;
@@ -162,6 +166,7 @@ export function OrderDrawer({ id, wilayas, onClose, onChanged, onShip }: { id: n
                   <span className="text-sm">
                     شركة الشحن: <b>{CARRIERS.find((c) => c.id === o.carrier)?.name ?? o.carrier}</b>
                     {o.trackingNumber && <span className="num"> · {o.trackingNumber}</span>}
+                    {o.carrierStatus && <span className="block text-xs text-slate-500">آخر حالة: {o.carrierStatus}</span>}
                   </span>
                 ) : o.status === "confirmed" ? (
                   <Button onClick={() => onShip(o.id)}>إرسال لشركة الشحن</Button>
@@ -169,7 +174,12 @@ export function OrderDrawer({ id, wilayas, onClose, onChanged, onShip }: { id: n
                   <span className="text-xs text-slate-500">🔒 يجب تأكيد الطلب قبل إرساله لشركة الشحن</span>
                 )}
               </div>
+              {o.carrier === "dhd" && o.trackingNumber && (
+                <ParcelActions id={o.id} canCancel={o.status === "shipped"} onDone={async () => { await load(); onChanged(); }} />
+              )}
             </div>
+
+            <FraudBox o={o} onDone={async () => { await load(); onChanged(); }} />
 
             {/* customer */}
             <section className="space-y-3">
@@ -301,5 +311,88 @@ export function OrderDrawer({ id, wilayas, onClose, onChanged, onShip }: { id: n
         )}
       </div>
     </div>
+  );
+}
+
+/** DHD (ECOTRACK) parcel tools: label, pickup, return request, cancel, timeline. */
+function ParcelActions({ id, canCancel, onDone }: { id: number; canCancel: boolean; onDone: () => Promise<void> }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [timeline, setTimeline] = useState<{ status: string; date: string }[] | null>(null);
+  async function run(action: "validate" | "return" | "delete" | "history", ok: string, ask?: string) {
+    if (ask && !window.confirm(ask)) return;
+    setBusy(action);
+    try {
+      const r = await api<{ items?: { status: string; date: string }[] }>(`/admin/orders/${id}/carrier`, { method: "POST", json: { action } });
+      if (action === "history") setTimeline(r.items ?? []);
+      else {
+        toast(ok);
+        await onDone();
+      }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "خطأ", "err");
+    } finally {
+      setBusy(null);
+    }
+  }
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <a href={`/api/v1/admin/orders/${id}/label`} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold hover:bg-slate-100">🖨️ طباعة الملصق</a>
+        <Button size="sm" variant="secondary" loading={busy === "history"} onClick={() => run("history", "")}>مسار الطرد</Button>
+        <Button size="sm" variant="secondary" loading={busy === "validate"} onClick={() => run("validate", "تم طلب الاستلام")}>تأكيد وطلب الاستلام</Button>
+        <Button size="sm" variant="secondary" loading={busy === "return"} onClick={() => run("return", "تم إرسال طلب الإرجاع", "طلب إرجاع هذا الطرد من DHD؟")}>طلب إرجاع</Button>
+        {canCancel && (
+          <Button size="sm" variant="danger" loading={busy === "delete"} onClick={() => run("delete", "أُلغي الطرد ورجع الطلب إلى مؤكد", "إلغاء الطرد من DHD؟ يعمل فقط قبل أن يستلمه الموزع.")}>إلغاء الطرد</Button>
+        )}
+      </div>
+      {timeline && (
+        <ol className="space-y-1 rounded-lg bg-white p-3 text-xs">
+          {timeline.length === 0 && <li className="text-slate-400">لا توجد حالات بعد</li>}
+          {timeline.map((t, i) => (
+            <li key={i} className="flex justify-between gap-3"><span className={i === 0 ? "font-bold" : ""}>{t.status}</span><span className="num text-slate-400">{t.date}</span></li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+/** Risk reasons and one-click blocking of the phone / IP. */
+function FraudBox({ o, onDone }: { o: Order; onDone: () => Promise<void> }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const score = o.riskScore ?? 0;
+  async function block(what: { phone?: boolean; ip?: boolean }, markSpam: boolean) {
+    const label = [what.phone && o.phone, what.ip && o.ip].filter(Boolean).join(" و ");
+    if (!window.confirm(`حظر ${label}؟ لن يستطيع الطلب مرة أخرى.`)) return;
+    setBusy(true);
+    try {
+      await api(`/admin/orders/${o.id}/block`, { method: "POST", json: what });
+      if (markSpam && TRANSITIONS[o.status].includes("spam")) await api(`/admin/orders/${o.id}/status`, { method: "POST", json: { status: "spam" } });
+      toast("تم الحظر");
+      await onDone();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "خطأ", "err");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className={cx("rounded-2xl border p-4 space-y-2", score >= 60 ? "border-red-200 bg-red-50" : score >= 30 ? "border-amber-200 bg-amber-50" : "border-slate-200")}>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-extrabold">حماية من الطلبات المزيفة</h3>
+        <span className={cx("rounded-full px-2 py-0.5 text-xs font-bold", score >= 60 ? "bg-red-600 text-white" : score >= 30 ? "bg-amber-500 text-white" : "bg-emerald-100 text-emerald-700")}>نسبة الخطر {score}%</span>
+      </div>
+      {(o.riskReasons ?? []).length > 0 && (
+        <ul className="list-disc ps-5 text-sm text-slate-700">{o.riskReasons!.map((r) => <li key={r}>{r}</li>)}</ul>
+      )}
+      {o.ip && <p className="text-xs text-slate-500">عنوان IP: <span dir="ltr" className="num">{o.ip}</span></p>}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="danger" disabled={busy} onClick={() => block({ phone: true, ip: !!o.ip }, true)}>حظر الرقم و IP واعتباره مزيف</Button>
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => block({ phone: true }, false)}>حظر الرقم فقط</Button>
+        {o.ip && <Button size="sm" variant="secondary" disabled={busy} onClick={() => block({ ip: true }, false)}>حظر IP فقط</Button>}
+      </div>
+    </section>
   );
 }

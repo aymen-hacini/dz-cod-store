@@ -358,6 +358,31 @@ export function openapiSpec(baseUrl: string) {
       "/admin/integrations/sheets-script": {
         get: { tags: ["Admin: Integrations"], ...admin, summary: "Google Apps Script to paste into the target spreadsheet", responses: { "200": json({}) } },
       },
+      "/admin/orders/{id}/carrier": {
+        post: { tags: ["Admin: Orders"], ...admin, summary: "Act on the parcel at DHD (ECOTRACK)", description: "validate = send to pickup, return = ask for return, delete = cancel the parcel (before pickup) and move the order back to confirmed, history = status timeline.", requestBody: body({ type: "object", properties: { action: { type: "string", enum: ["validate", "return", "delete", "history"] } }, required: ["action"] }), responses: { "200": json({}) } },
+      },
+      "/admin/orders/{id}/label": {
+        get: { tags: ["Admin: Orders"], ...admin, summary: "Shipping label PDF (DHD / ECOTRACK)", responses: { "200": { description: "PDF" } } },
+      },
+      "/admin/orders/{id}/block": {
+        post: { tags: ["Admin: Protection"], ...admin, summary: "Blacklist the phone and/or IP of an order", requestBody: body({ type: "object", properties: { phone: { type: "boolean" }, ip: { type: "boolean" }, reason: { type: "string" } } }), responses: { "200": json({}) } },
+      },
+      "/admin/blacklist": {
+        get: { tags: ["Admin: Protection"], ...admin, summary: "Blocked phones and IPs", parameters: [{ name: "kind", in: "query", schema: { type: "string", enum: ["phone", "ip"] } }, { name: "q", in: "query", schema: { type: "string" } }], responses: { "200": json({}) } },
+        post: { tags: ["Admin: Protection"], ...admin, summary: "Block a phone or IP", requestBody: body({ type: "object", properties: { kind: { type: "string", enum: ["phone", "ip"] }, value: { type: "string" }, reason: { type: "string" } }, required: ["kind", "value"] }), responses: { "201": json({}) } },
+      },
+      "/admin/blacklist/{id}": {
+        delete: { tags: ["Admin: Protection"], ...admin, summary: "Unblock", responses: { "200": json({}) } },
+      },
+      "/admin/landing-pages/ai": {
+        post: { tags: ["Admin: Catalog"], ...admin, summary: "Write a landing page draft in Algerian Arabic with AI (not saved)", description: "Needs ANTHROPIC_API_KEY. Returns {title, slug, productId, headline, content} ready for POST /admin/landing-pages.", requestBody: body({ type: "object", properties: { productId: { type: "integer" }, angle: { type: "string", enum: ["benefits", "problem", "offer", "gift", "premium"] }, notes: { type: "string" }, reviews: { type: "boolean" } }, required: ["productId"] }), responses: { "200": json({}) } },
+      },
+      "/admin/pixels/test": {
+        post: { tags: ["Admin: Integrations"], ...admin, summary: "Send a server-side test event to the pixels of a product / landing page (or the store-wide ones)", requestBody: body({ type: "object", properties: { productId: { type: "integer" }, landingPageId: { type: "integer" } } }), responses: { "200": json({}) } },
+      },
+      "/events": {
+        post: { tags: ["Storefront"], summary: "Server-side copy of a browser pixel event", description: "PageView, ViewContent or InitiateCheckout, sent to the Meta Conversions API and TikTok Events API of the product's pixel with the same eventId (deduplication). Purchase is sent by the server when an order is placed.", requestBody: body({ type: "object", properties: { event: { type: "string" }, eventId: { type: "string" }, productId: { type: "integer" }, landingPageId: { type: "integer" }, value: { type: "number" } }, required: ["event", "eventId"] }), responses: { "200": json({}) } },
+      },
       "/admin/shipments/sync": {
         post: {
           tags: ["Admin: Orders"], ...admin, summary: "Sync shipment statuses now",

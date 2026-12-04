@@ -16,6 +16,7 @@ const NAV: { href: string; label: string; icon: string; soon?: boolean }[] = [
   { href: "/admin/shipping", label: "أسعار التوصيل", icon: "⇄" },
   { href: "/admin/carriers", label: "شركات الشحن", icon: "⛟" },
   { href: "/admin/pixels", label: "البكسل والتحليلات", icon: "◎" },
+  { href: "/admin/protection", label: "الحماية من المزيف", icon: "⛨" },
   { href: "/admin/sheets", label: "Google Sheets", icon: "▥" },
   { href: "/admin/telegram", label: "إشعارات تيليغرام", icon: "✈" },
   { href: "/admin/settings", label: "الإعدادات و API", icon: "⚙" },

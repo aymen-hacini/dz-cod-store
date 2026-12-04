@@ -170,3 +170,26 @@ All admin-only (Bearer token or `sk_` API key).
 **Tracking:** shipped orders are checked daily by cron and at most every 15 minutes while the orders list is open. Raw carrier wording is stored in `carrierStatus`; orders move to `in_transit`, `delivered`, `returned` or `failed`.
 
 **Notifications:** every new order is sent to Telegram and appended to Google Sheets (status changes update the same row).
+
+## Phase 3
+
+### DHD (ECOTRACK)
+DHD runs on the ECOTRACK public API (`https://dhd.ecotrack.dz/api/v1`, Bearer token, 50 requests/minute).
+- Test: `GET /validate/token?api_token=` then an authenticated `GET /get/wilayas`. A token without "public API access" gets a clear message.
+- Ship: `POST /create/order` (commune name matched against `GET /get/communes`), then `POST /valid/order?ask_collection=1` when auto-validate is on.
+- `POST /api/v1/admin/orders/{id}/carrier` `{"action":"validate"|"return"|"delete"|"history"}`, `GET /api/v1/admin/orders/{id}/label` (PDF).
+- Another ECOTRACK company works by changing the platform address in Admin → Shipping companies.
+
+### Pixels per product / landing page
+`products.pixels` and `landing_pages.pixels`: `{metaPixelId, metaToken, metaTestCode, tiktokPixelId, tiktokToken, tiktokTestCode}`.
+Precedence: landing page → product → store-wide, separately for Meta and TikTok. Tokens are never sent to the browser.
+Server-side events: `POST /api/v1/events` (PageView, ViewContent, InitiateCheckout) and Purchase from checkout, with the same event ID as the browser event. Purchase is skipped server-side when the order risk score is 60 or more.
+
+### Fake order protection
+- `GET/POST /api/v1/admin/blacklist`, `DELETE /api/v1/admin/blacklist/{id}`, `POST /api/v1/admin/orders/{id}/block`.
+- Checkout refuses blacklisted phones/IPs and orders over the daily limits (`403 blocked|phone_limit|ip_limit|high_risk`).
+- Each order gets `riskScore` (0–100) and `riskReasons`. Rules live in `PATCH /admin/integrations` `{"fraud":{...}}`.
+- Checkout accepts `website` (honeypot, must be empty) and `elapsedMs`.
+
+### AI landing pages
+`POST /api/v1/admin/landing-pages/ai` writes a draft in Algerian Arabic with Claude (`claude-opus-5-5`). Needs `ANTHROPIC_API_KEY`.

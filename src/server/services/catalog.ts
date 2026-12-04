@@ -11,6 +11,32 @@ const offer = z.object({
   label: z.string().max(80).optional(),
 });
 
+const tok = z.string().trim().max(600).optional();
+/** Per product / landing page pixels. Empty fields fall back to the store-wide pixels. */
+export const pixelConfig = z.object({
+  metaPixelId: z.string().trim().regex(/^\d*$/, "رقم بكسل ميتا أرقام فقط").max(30).optional(),
+  metaToken: tok,
+  metaTestCode: z.string().trim().max(40).optional(),
+  tiktokPixelId: z.string().trim().regex(/^[A-Z0-9]*$/i, "معرف بكسل تيك توك غير صالح").max(40).optional(),
+  tiktokToken: tok,
+  tiktokTestCode: z.string().trim().max(40).optional(),
+});
+
+const short = (n: number) => z.string().trim().max(n);
+export const landingContent = z.object({
+  subheadline: short(400).optional(),
+  hook: short(600).optional(),
+  benefits: z.array(z.object({ title: short(120), text: short(400) })).max(12).optional(),
+  problem: short(1200).optional(),
+  solution: short(1200).optional(),
+  howToUse: z.array(short(300)).max(10).optional(),
+  reviews: z.array(z.object({ name: short(60), wilaya: short(60), text: short(500) })).max(10).optional(),
+  faq: z.array(z.object({ q: short(200), a: short(600) })).max(15).optional(),
+  guarantee: short(400).optional(),
+  urgency: short(300).optional(),
+  cta: short(80).optional(),
+});
+
 export const productInput = z.object({
   name: z.string().min(1).max(200),
   slug: z.string().max(200).optional(),
@@ -29,6 +55,7 @@ export const productInput = z.object({
   freeShipping: z.boolean().optional(),
   featured: z.boolean().optional(),
   active: z.boolean().optional(),
+  pixels: pixelConfig.optional(),
 });
 export const productPatch = productInput.partial();
 
@@ -56,6 +83,8 @@ export const landingInput = z.object({
   headline: z.string().max(300).nullable().optional(),
   images: z.array(z.string()).optional(),
   offers: z.array(offer).nullable().optional(),
+  content: landingContent.optional(),
+  pixels: pixelConfig.optional(),
   active: z.boolean().optional(),
 });
 
@@ -157,7 +186,8 @@ export async function getLandingBySlug(slug: string) {
     slug: lp.slug,
     title: lp.title,
     headline: lp.headline,
-    images: lp.images.length ? lp.images : product.contentImages,
+    content: lp.content,
+    images: lp.images.length ? lp.images : product.contentImages.length ? product.contentImages : product.images,
     product: { ...product, offers: lp.offers?.length ? lp.offers : product.offers },
   };
 }

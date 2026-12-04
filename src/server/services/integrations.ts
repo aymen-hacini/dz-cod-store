@@ -11,14 +11,16 @@ const str = z.string().trim().max(500).default("");
 export const integrationsSchema = z.object({
   carriers: z
     .object({
-      dhd: z.object({ enabled: z.boolean().default(false), token: str, autoValidate: z.boolean().default(true) }).default({ enabled: false, token: "", autoValidate: true }),
+      dhd: z
+        .object({ enabled: z.boolean().default(false), token: str, domain: z.string().trim().max(100).default("dhd.ecotrack.dz"), autoValidate: z.boolean().default(true) })
+        .default({ enabled: false, token: "", domain: "dhd.ecotrack.dz", autoValidate: true }),
       zr_express: z.object({ enabled: z.boolean().default(false), token: str, key: str }).default({ enabled: false, token: "", key: "" }),
       yalidine: z
         .object({ enabled: z.boolean().default(false), apiId: str, apiToken: str, fromWilaya: z.number().int().min(1).max(58).default(16) })
         .default({ enabled: false, apiId: "", apiToken: "", fromWilaya: 16 }),
     })
     .default({
-      dhd: { enabled: false, token: "", autoValidate: true },
+      dhd: { enabled: false, token: "", domain: "dhd.ecotrack.dz", autoValidate: true },
       zr_express: { enabled: false, token: "", key: "" },
       yalidine: { enabled: false, apiId: "", apiToken: "", fromWilaya: 16 },
     }),
@@ -27,14 +29,31 @@ export const integrationsSchema = z.object({
       metaPixelId: z.string().trim().regex(/^\d*$/, "رقم البكسل أرقام فقط").max(30).default(""),
       tiktokPixelId: z.string().trim().regex(/^[A-Z0-9]*$/i, "معرف غير صالح").max(40).default(""),
       gaId: z.string().trim().regex(/^(G-[A-Z0-9]+)?$/i, "يبدأ بـ G-").max(30).default(""),
+      /** Conversions API access token (server-side events) */
+      metaToken: z.string().trim().max(600).default(""),
+      metaTestCode: z.string().trim().max(40).default(""),
+      /** TikTok Events API access token */
+      tiktokToken: z.string().trim().max(600).default(""),
+      tiktokTestCode: z.string().trim().max(40).default(""),
     })
-    .default({ metaPixelId: "", tiktokPixelId: "", gaId: "" }),
+    .default({ metaPixelId: "", tiktokPixelId: "", gaId: "", metaToken: "", metaTestCode: "", tiktokToken: "", tiktokTestCode: "" }),
   sheets: z
     .object({ enabled: z.boolean().default(false), webhookUrl: z.union([z.literal(""), z.string().url().startsWith("https://script.google.com/")]).default("") })
     .default({ enabled: false, webhookUrl: "" }),
   telegram: z
     .object({ enabled: z.boolean().default(false), botToken: str, chatId: z.string().trim().max(40).default("") })
     .default({ enabled: false, botToken: "", chatId: "" }),
+  fraud: z
+    .object({
+      /** Refuse orders whose risk score reaches this value (0 = never refuse, only flag). */
+      blockScore: z.number().int().min(0).max(100).default(0),
+      maxOrdersPerIpPerDay: z.number().int().min(0).max(100).default(5),
+      maxOrdersPerPhonePerDay: z.number().int().min(0).max(100).default(3),
+      /** Add the phone to the blacklist when an order is marked as spam. */
+      autoBlacklistSpam: z.boolean().default(true),
+      blockedMessage: z.string().trim().max(200).default("تعذر تسجيل طلبك. للمساعدة اتصل بنا مباشرة."),
+    })
+    .default({ blockScore: 0, maxOrdersPerIpPerDay: 5, maxOrdersPerPhonePerDay: 3, autoBlacklistSpam: true, blockedMessage: "تعذر تسجيل طلبك. للمساعدة اتصل بنا مباشرة." }),
   /** Last time the shipment tracking sync ran (ISO string). */
   lastTrackingSync: z.string().nullable().default(null),
 });
@@ -76,6 +95,7 @@ export function maskIntegrations(i: Integrations) {
       yalidine: { ...i.carriers.yalidine, apiToken: mask(i.carriers.yalidine.apiToken) },
     },
     telegram: { ...i.telegram, botToken: mask(i.telegram.botToken) },
+    pixels: { ...i.pixels, metaToken: mask(i.pixels.metaToken), tiktokToken: mask(i.pixels.tiktokToken) },
   };
 }
 
@@ -91,7 +111,8 @@ export function stripMasked<T>(v: T): T {
 /** Public, non-secret values the storefront needs. */
 export async function getPublicPixels() {
   try {
-    return (await getIntegrations()).pixels;
+    const p = (await getIntegrations()).pixels;
+    return { metaPixelId: p.metaPixelId, tiktokPixelId: p.tiktokPixelId, gaId: p.gaId };
   } catch {
     return { metaPixelId: "", tiktokPixelId: "", gaId: "" };
   }

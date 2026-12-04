@@ -56,13 +56,15 @@ export default function Carriers() {
         onToggle={(v) => set("dhd", { enabled: v })}
         steps={[
           <>ادخل إلى حسابك في <b dir="ltr">dhd.ecotrack.dz</b></>,
-          <>من القائمة افتح <b>API</b> (أو الإعدادات ← API Token) وانسخ التوكن</>,
-          <>الصقه هنا، احفظ، ثم اضغط اختبار الاتصال</>,
+          <>من القائمة افتح <b>Paramètres ← API</b> وانسخ <b dir="ltr">API Token</b> كاملا</>,
+          <>إذا لم تجد صفحة API، اطلب من DHD تفعيل الوصول إلى API لحسابك</>,
+          <>الصقه هنا ثم اضغط حفظ واختبار الاتصال</>,
         ]}
         onSave={() => save("carriers", c)}
         target="dhd"
       >
-        <Label label="API Token"><Input dir="ltr" value={c.dhd.token} onChange={(e) => set("dhd", { token: e.target.value })} placeholder="eyJ0eXAiOiJKV1Qi..." /></Label>
+        <Label label="API Token"><Input dir="ltr" value={c.dhd.token} onChange={(e) => set("dhd", { token: e.target.value })} placeholder="مثال: 3kTqX9..." /></Label>
+        <Label label="عنوان المنصة" hint="اتركه dhd.ecotrack.dz إلا إذا كانت شركتك على منصة ECOTRACK أخرى"><Input dir="ltr" value={c.dhd.domain} onChange={(e) => set("dhd", { domain: e.target.value })} placeholder="dhd.ecotrack.dz" /></Label>
         <Toggle checked={c.dhd.autoValidate} onChange={(v) => set("dhd", { autoValidate: v })} label="تأكيد الطرد وطلب الاستلام تلقائيا عند الإرسال" />
       </CarrierCard>
 
@@ -151,7 +153,7 @@ function CarrierCard({
       {children}
       <div className="flex flex-wrap gap-2">
         <Button loading={saving} onClick={async () => { setSaving(true); await onSave(); setSaving(false); }}>حفظ</Button>
-        <TestButton target={target} />
+        <TestButton target={target} label="حفظ واختبار الاتصال" before={onSave} />
       </div>
     </Card>
   );

@@ -162,6 +162,13 @@ export function OrderForm({
     return Object.keys(e).length === 0;
   }
 
+  // Fake-order signals: time spent on the form and a hidden field bots fill in.
+  const shownAt = useRef(0);
+  const honeypot = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    shownAt.current = Date.now();
+  }, []);
+
   async function submit(ev: React.FormEvent) {
     ev.preventDefault();
     setServerError(null);
@@ -183,6 +190,8 @@ export function OrderForm({
           landingPageId: landingPageId ?? null,
           source: params.get("utm_source") ?? params.get("src") ?? null,
           draftToken,
+          website: honeypot.current?.value || undefined,
+          elapsedMs: shownAt.current ? Date.now() - shownAt.current : null,
         }),
       });
       const data = await res.json();
@@ -191,7 +200,7 @@ export function OrderForm({
         return;
       }
       localStorage.removeItem("checkout_draft_token");
-      if (!data.duplicate) {
+      if (!data.duplicate && data.orderId) {
         track("Purchase", { value: data.total, content_ids: [String(product.id)], content_name: product.name, num_items: qty, order_id: String(data.orderId) });
       }
       sessionStorage.setItem(
@@ -207,7 +216,8 @@ export function OrderForm({
   }
 
   return (
-    <form id={formId} onSubmit={submit} noValidate className="scroll-mt-24 overflow-hidden rounded-[28px] border border-brand/15 bg-white shadow-[0_24px_60px_-28px_rgba(36,71,245,0.45)]">
+    <form id={formId} onSubmit={submit} noValidate className="relative scroll-mt-24 overflow-hidden rounded-[28px] border border-brand/15 bg-white shadow-[0_24px_60px_-28px_rgba(36,71,245,0.45)]">
+      <input ref={honeypot} type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
       <div className="bg-brand px-5 pb-6 pt-5 text-white">
         <h2 className="text-xl font-extrabold">{title}</h2>
         <p className="mt-1 text-sm text-white/80">املأ معلوماتك وسنتصل بك لتأكيد الطلب. الدفع عند الاستلام.</p>

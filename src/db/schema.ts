@@ -27,6 +27,22 @@ export const orderStatus = pgEnum("order_status", [
 export const deliveryType = pgEnum("delivery_type", ["home", "desk"]);
 
 export type Offer = { qty: number; price: number; label?: string };
+/** Ad pixels for one product or landing page. Tokens enable server-side events (Meta Conversions API, TikTok Events API). */
+export type PixelConfig = { metaPixelId?: string; metaToken?: string; metaTestCode?: string; tiktokPixelId?: string; tiktokToken?: string; tiktokTestCode?: string };
+/** Sections written by the AI landing page builder (or by hand). */
+export type LandingContent = {
+  subheadline?: string;
+  hook?: string;
+  benefits?: { title: string; text: string }[];
+  problem?: string;
+  solution?: string;
+  howToUse?: string[];
+  reviews?: { name: string; wilaya: string; text: string }[];
+  faq?: { q: string; a: string }[];
+  guarantee?: string;
+  urgency?: string;
+  cta?: string;
+};
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
@@ -71,6 +87,7 @@ export const products = pgTable(
     freeShipping: boolean("free_shipping").notNull().default(false),
     featured: boolean("featured").notNull().default(false),
     active: boolean("active").notNull().default(true),
+    pixels: jsonb("pixels").$type<PixelConfig>().notNull().default({}),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -101,6 +118,8 @@ export const landingPages = pgTable(
     images: jsonb("images").$type<string[]>().notNull().default([]),
     // Optional price/offer overrides just for this page
     offers: jsonb("offers").$type<Offer[] | null>(),
+    content: jsonb("content").$type<LandingContent>().notNull().default({}),
+    pixels: jsonb("pixels").$type<PixelConfig>().notNull().default({}),
     active: boolean("active").notNull().default(true),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -164,6 +183,9 @@ export const orders = pgTable(
     ip: text("ip"),
     userAgent: text("user_agent"),
     callAttempts: integer("call_attempts").notNull().default(0),
+    /** 0-100, higher = more likely fake. Computed when the order is placed. */
+    riskScore: integer("risk_score").notNull().default(0),
+    riskReasons: jsonb("risk_reasons").$type<string[]>().notNull().default([]),
     sheetSyncedAt: timestamp("sheet_synced_at", { withTimezone: true }),
     confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
     shippedAt: timestamp("shipped_at", { withTimezone: true }),
@@ -246,3 +268,18 @@ export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: jsonb("value").notNull(),
 });
+
+/** Blocked phone numbers and IP addresses: orders from them are refused at checkout. */
+export const blacklist = pgTable(
+  "blacklist",
+  {
+    id: serial("id").primaryKey(),
+    kind: text("kind").$type<"phone" | "ip">().notNull(),
+    value: text("value").notNull(),
+    reason: text("reason"),
+    orderId: integer("order_id"),
+    hits: integer("hits").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("blacklist_kind_value_idx").on(t.kind, t.value)],
+);

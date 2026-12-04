@@ -7,6 +7,7 @@
  */
 import { ApiError } from "../errors";
 import type { Integrations } from "./integrations";
+import * as eco from "./ecotrack";
 
 export type CarrierId = "dhd" | "zr_express" | "yalidine";
 export const INTEGRATED: CarrierId[] = ["dhd", "zr_express", "yalidine"];
@@ -81,66 +82,7 @@ const splitName = (full: string) => {
   return { first: parts[0] || full, last: parts.slice(1).join(" ") || parts[0] || full };
 };
 
-// ---------------------------------------------------------------- ECOTRACK (DHD)
-const DHD_BASE = "https://dhd.ecotrack.dz/api/v1";
-
-async function dhdCreate(cfg: Integrations["carriers"]["dhd"], p: ParcelInput) {
-  const q = new URLSearchParams({
-    reference: String(p.orderId),
-    nom_client: p.customerName,
-    telephone: p.phone,
-    adresse: p.address || p.communeNameFr,
-    code_wilaya: String(p.wilayaCode),
-    commune: p.communeNameFr,
-    montant: String(p.total),
-    produit: p.products,
-    type: "1",
-    stop_desk: p.deliveryType === "desk" ? "1" : "0",
-  });
-  if (p.note) q.set("remarque", p.note.slice(0, 250));
-  const headers = { Authorization: `Bearer ${cfg.token}`, Accept: "application/json" };
-  const res = (await http(`${DHD_BASE}/create/order?${q}`, { method: "POST", headers, label: "DHD" })) as {
-    success?: boolean;
-    tracking?: string;
-    message?: string;
-  };
-  if (!res?.success || !res.tracking) throw new ApiError(502, "carrier_error", `DHD: ${res?.message ?? "فشل إنشاء الطرد"}`);
-  if (cfg.autoValidate) {
-    // Send the parcel to pickup right away (otherwise it waits in the DHD dashboard).
-    await http(`${DHD_BASE}/valid/order?${new URLSearchParams({ tracking: res.tracking, ask_collection: "1" })}`, { method: "POST", headers, label: "DHD" }).catch(() => null);
-  }
-  return res.tracking;
-}
-
-async function dhdTrack(cfg: Integrations["carriers"]["dhd"], trackings: string[]): Promise<TrackResult[]> {
-  const out: TrackResult[] = [];
-  for (let i = 0; i < trackings.length; i += 100) {
-    const q = new URLSearchParams();
-    for (const tr of trackings.slice(i, i + 100)) q.append("trackings[]", tr);
-    const data = (await http(`${DHD_BASE}/get/trackings/info?${q}`, {
-      headers: { Authorization: `Bearer ${cfg.token}`, Accept: "application/json" },
-      label: "DHD",
-    })) as unknown;
-    for (const [tracking, row] of keyedRows(data)) {
-      const acts = Array.isArray(row.activity) ? (row.activity as Record<string, unknown>[]) : [];
-      const last = acts.length ? acts[acts.length - 1] : null;
-      // Activity lists are usually oldest-first; pick the most recent by date when available.
-      const latest = acts.length > 1 ? [...acts].sort((a, b) => stamp(b) - stamp(a))[0] : last;
-      const raw = String(latest?.status ?? row.status ?? "");
-      if (raw) out.push({ tracking, raw, state: normalizeStatus(raw) });
-    }
-  }
-  return out;
-}
-
-const stamp = (m: Record<string, unknown>) => Date.parse(`${m.date ?? ""} ${m.time ?? ""}`.trim()) || 0;
-
-function keyedRows(data: unknown): [string, Record<string, unknown>][] {
-  const d = data && typeof data === "object" && "data" in data ? (data as { data: unknown }).data : data;
-  if (Array.isArray(d)) return d.filter((r) => r && typeof r === "object" && "tracking" in r).map((r) => [String(r.tracking), r]);
-  if (d && typeof d === "object") return Object.entries(d as Record<string, unknown>).filter(([, v]) => v && typeof v === "object") as [string, Record<string, unknown>][];
-  return [];
-}
+// ---------------------------------------------------------------- ECOTRACK (DHD): see ecotrack.ts
 
 // ---------------------------------------------------------------- ZR EXPRESS (Procolis)
 const ZR_BASE = "https://procolis.com/api_v1";
@@ -266,14 +208,14 @@ export function isEnabled(cfg: Integrations, carrier: string): carrier is Carrie
 }
 
 export async function createParcel(cfg: Integrations, carrier: CarrierId, p: ParcelInput, fromWilayaNameFr: string): Promise<string> {
-  if (carrier === "dhd") return dhdCreate(cfg.carriers.dhd, p);
+  if (carrier === "dhd") return eco.createOrder(cfg.carriers.dhd, p);
   if (carrier === "zr_express") return zrCreate(cfg.carriers.zr_express, p);
   return yalidineCreate(cfg.carriers.yalidine, p, fromWilayaNameFr);
 }
 
 export async function trackParcels(cfg: Integrations, carrier: CarrierId, trackings: string[]): Promise<TrackResult[]> {
   if (!trackings.length) return [];
-  if (carrier === "dhd") return dhdTrack(cfg.carriers.dhd, trackings);
+  if (carrier === "dhd") return eco.track(cfg.carriers.dhd, trackings);
   if (carrier === "zr_express") return zrTrack(cfg.carriers.zr_express, trackings);
   return yalidineTrack(cfg.carriers.yalidine, trackings);
 }
@@ -281,7 +223,7 @@ export async function trackParcels(cfg: Integrations, carrier: CarrierId, tracki
 /** Check credentials with a cheap read-only call. */
 export async function testCarrier(cfg: Integrations, carrier: CarrierId) {
   if (carrier === "dhd") {
-    await http(`${DHD_BASE}/get/wilayas`, { headers: { Authorization: `Bearer ${cfg.carriers.dhd.token}`, Accept: "application/json" }, label: "DHD" });
+    return eco.validateToken(cfg.carriers.dhd);
   } else if (carrier === "zr_express") {
     const r = (await http(`${ZR_BASE}/token`, { headers: { token: cfg.carriers.zr_express.token, key: cfg.carriers.zr_express.key }, label: "ZR Express" })) as { Statut?: string };
     if (r?.Statut && !/activ/i.test(fold(r.Statut))) throw new ApiError(400, "carrier_auth", `ZR Express: ${r.Statut}`);

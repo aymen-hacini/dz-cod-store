@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { api } from "./api";
 import { Button, Card, Input, Label, Select, Textarea, Toggle, useToast } from "./ui";
 import { ImagesInput } from "./ImagesInput";
+import { PixelFields, PixelTestButton, type PixelValue } from "./PixelFields";
 
 type Offer = { qty: number; price: number; label?: string };
 export type ProductData = {
@@ -25,11 +26,12 @@ export type ProductData = {
   freeShipping: boolean;
   featured: boolean;
   active: boolean;
+  pixels: PixelValue;
 };
 
 const EMPTY: ProductData = {
   name: "", slug: "", categoryId: null, shortDescription: "", description: "", price: 0, comparePrice: null, cost: null, sku: "",
-  stock: 0, trackStock: true, images: [], contentImages: [], offers: [], freeShipping: false, featured: false, active: true,
+  stock: 0, trackStock: true, images: [], contentImages: [], offers: [], freeShipping: false, featured: false, active: true, pixels: {},
 };
 
 const num = (v: string) => (v === "" ? null : Number(v));
@@ -51,12 +53,17 @@ export function ProductForm({ id }: { id?: number }) {
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    await persist();
+  }
+
+  async function persist() {
     setSaving(true);
     try {
       const body = {
         name: p.name, slug: p.slug || undefined, categoryId: p.categoryId, shortDescription: p.shortDescription || null, description: p.description || null,
         price: p.price, comparePrice: p.comparePrice, cost: p.cost, sku: p.sku || null, stock: p.stock, trackStock: p.trackStock,
         images: p.images, contentImages: p.contentImages, offers: p.offers.filter((o) => o.qty > 0), freeShipping: p.freeShipping, featured: p.featured, active: p.active,
+        pixels: p.pixels ?? {},
       };
       if (id) {
         await api(`/admin/products/${id}`, { method: "PATCH", json: body });
@@ -66,8 +73,10 @@ export function ProductForm({ id }: { id?: number }) {
         toast("تمت إضافة المنتج");
         router.replace(`/admin/products/${r.id}`);
       }
+      return true;
     } catch (err) {
       toast(err instanceof Error ? err.message : "خطأ", "err");
+      return false;
     } finally {
       setSaving(false);
     }
@@ -105,6 +114,15 @@ export function ProductForm({ id }: { id?: number }) {
               <Button type="button" variant="ghost" onClick={() => set("offers", p.offers.filter((_, j) => j !== i))}>✕</Button>
             </div>
           ))}
+        </Card>
+        <Card className="p-4 space-y-3">
+          <h2 className="font-extrabold">بكسل هذا المنتج</h2>
+          <PixelFields
+            value={p.pixels ?? {}}
+            onChange={(v) => set("pixels", v)}
+            fallbackNote="يعمل هذا البكسل في صفحة المنتج واستمارة الطلب وصفحة الشكر. اتركه فارغا لاستعمال البكسل العام للمتجر."
+          />
+          {id && <PixelTestButton productId={id} before={persist} />}
         </Card>
       </div>
       <div className="space-y-4">

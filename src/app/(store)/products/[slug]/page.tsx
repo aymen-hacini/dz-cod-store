@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Gallery } from "@/components/store/Gallery";
 import { OrderForm } from "@/components/store/OrderForm";
 import { TrackView } from "@/components/store/TrackView";
+import { ProductPixels } from "@/components/store/StorePixels";
 import { StickyOrderBar } from "@/components/store/StickyOrderBar";
 import { TrustBadges } from "@/components/store/Footer";
 import { getProductBySlug } from "@/server/services/catalog";
@@ -27,6 +28,8 @@ export default async function ProductPage({ params }: Props) {
 
   return (
     <div className="pb-24">
+      <ProductPixels productId={p.id} productName={p.name} />
+      <TrackView id={p.id} name={p.name} price={p.price} />
       <div className="mx-auto max-w-6xl px-4 pt-6 grid gap-8 lg:grid-cols-2">
         <Gallery images={p.images} alt={p.name} />
         <div>
@@ -66,7 +69,6 @@ export default async function ProductPage({ params }: Props) {
       )}
 
       <div className="mx-auto max-w-xl px-4 mt-8 lg:hidden">
-        <TrackView id={p.id} name={p.name} price={p.price} />
         <OrderForm product={p} wilayas={wilayas} askCommune={settings.askCommune} allowDesk={settings.allowDesk} />
       </div>
       <div className="lg:hidden"><StickyOrderBar /></div>

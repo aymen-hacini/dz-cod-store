@@ -3,6 +3,8 @@ import { z } from "zod";
 import { db, t } from "@/db";
 import type { Offer } from "@/db/schema";
 import { normalizePhone, PHONE_RE } from "@/lib/format";
+import * as ecotrack from "./ecotrack";
+import { screenOrder } from "./fraud";
 import { CARRIERS, ORDER_STATUSES, STATUS_LABELS, STOCK_HOLDING, TRANSITIONS, type OrderStatus } from "@/lib/status";
 import { ApiError, badRequest, conflict, notFound } from "../errors";
 import { shippingPrice } from "./locations";
@@ -37,6 +39,10 @@ export const checkoutInput = z.object({
   landingPageId: z.number().int().nullable().optional(),
   source: z.string().max(120).nullable().optional(),
   draftToken: z.string().max(100).nullable().optional(),
+  /** Hidden honeypot field: real visitors leave it empty. */
+  website: z.string().max(200).optional(),
+  /** Milliseconds between showing the form and submitting it. */
+  elapsedMs: z.number().int().min(0).max(86_400_000).nullable().optional(),
 });
 export type CheckoutInput = z.infer<typeof checkoutInput>;
 
@@ -86,7 +92,11 @@ export async function createOrderFromCheckout(input: CheckoutInput, meta: { ip?:
     .innerJoin(t.orderItems, eq(t.orderItems.orderId, t.orders.id))
     .where(and(eq(t.orders.phone, input.phone), eq(t.orderItems.productId, product.id), gte(t.orders.createdAt, since)))
     .limit(1);
-  if (dup[0]) return { id: dup[0].id, total: dup[0].total, duplicate: true };
+  if (dup[0]) return { id: dup[0].id, total: dup[0].total, duplicate: true, risk: 0 };
+
+  // Bots fill the hidden field: pretend it worked, save nothing.
+  if (input.website?.trim()) return { id: 0, total: 0, duplicate: true, risk: 100 };
+  const risk = await screenOrder({ phone: input.phone, customerName: input.customerName, ip: meta.ip ?? null, userAgent: meta.userAgent ?? null, elapsedMs: input.elapsedMs });
 
   const { total: subtotal, label } = priceFor(product.price, offers, input.quantity);
   const shipping = product.freeShipping ? 0 : await shippingPrice(input.wilayaCode, input.communeId, input.deliveryType);
@@ -110,6 +120,8 @@ export async function createOrderFromCheckout(input: CheckoutInput, meta: { ip?:
         source: input.source ?? null,
         ip: meta.ip ?? null,
         userAgent: meta.userAgent?.slice(0, 300) ?? null,
+        riskScore: risk.score,
+        riskReasons: risk.reasons,
       })
       .returning();
     await tx.insert(t.orderItems).values({
@@ -136,7 +148,7 @@ export async function createOrderFromCheckout(input: CheckoutInput, meta: { ip?:
     return o;
   });
 
-  return { id: order.id, total: order.total, duplicate: false };
+  return { id: order.id, total: order.total, duplicate: false, risk: risk.score };
 }
 
 // ---------- abandoned carts ----------
@@ -303,6 +315,8 @@ const listCols = {
   carrier: t.orders.carrier,
   trackingNumber: t.orders.trackingNumber,
   carrierStatus: t.orders.carrierStatus,
+  riskScore: t.orders.riskScore,
+  riskReasons: t.orders.riskReasons,
   note: t.orders.note,
   callAttempts: t.orders.callAttempts,
   source: t.orders.source,
@@ -607,6 +621,58 @@ export async function shipOrder(id: number, input: z.infer<typeof shipInput>, ad
     });
     if (row.status !== "shipped") throw new ApiError(409, "not_confirmed", `الطلب #${id} غير مؤكد، لا يمكن إرساله لشركة الشحن`);
     return row;
+  });
+}
+
+// ---------- shipping company actions on a sent parcel ----------
+export const carrierActionInput = z.object({ action: z.enum(["validate", "return", "delete", "history"]) });
+
+async function parcelOf(id: number) {
+  const [o] = await db
+    .select({ status: t.orders.status, carrier: t.orders.carrier, trackingNumber: t.orders.trackingNumber })
+    .from(t.orders)
+    .where(eq(t.orders.id, id));
+  if (!o) throw notFound("الطلب");
+  if (!o.trackingNumber) throw new ApiError(409, "no_tracking", "هذا الطلب ليس له رقم تتبع");
+  const cfg = await getIntegrations();
+  if (o.carrier !== "dhd" || !isEnabled(cfg, "dhd")) throw new ApiError(409, "carrier_not_connected", "هذه العملية متاحة فقط للطرود المرسلة عبر DHD (ECOTRACK) المربوطة");
+  return { o, cfg: cfg.carriers.dhd, tracking: o.trackingNumber };
+}
+
+/**
+ * validate: send to pickup. return: ask the carrier to return the parcel.
+ * delete: cancel a parcel not picked up yet and put the order back to "confirmed".
+ * history: status timeline from the carrier.
+ */
+export async function carrierAction(id: number, action: z.infer<typeof carrierActionInput>["action"], adminId: number) {
+  const { cfg, tracking } = await parcelOf(id);
+  if (action === "history") return { items: await ecotrack.history(cfg, tracking) };
+  if (action === "validate") {
+    await ecotrack.shipOrder(cfg, tracking);
+    await db.insert(t.orderEvents).values({ orderId: id, message: `تم تأكيد الطرد ${tracking} وطلب الاستلام من DHD`, adminId });
+    return { ok: true };
+  }
+  if (action === "return") {
+    await ecotrack.askReturn(cfg, tracking);
+    await db.insert(t.orderEvents).values({ orderId: id, message: `طلب إرجاع الطرد ${tracking} من DHD`, adminId });
+    return { ok: true };
+  }
+  await ecotrack.deleteOrder(cfg, tracking);
+  return db.transaction((tx) =>
+    transition(tx, id, "confirmed", {
+      adminId,
+      force: true,
+      note: `أُلغي الطرد ${tracking} من DHD، رجع الطلب إلى مؤكد`,
+      extra: { carrier: null, trackingNumber: null, shippedAt: null, carrierStatus: null, carrierSyncedAt: null },
+    }),
+  );
+}
+
+export async function parcelLabel(id: number) {
+  const { cfg, tracking } = await parcelOf(id);
+  const res = await ecotrack.label(cfg, tracking);
+  return new Response(res.body, {
+    headers: { "Content-Type": res.headers.get("content-type") ?? "application/pdf", "Content-Disposition": `inline; filename="label-${tracking}.pdf"` },
   });
 }
 
