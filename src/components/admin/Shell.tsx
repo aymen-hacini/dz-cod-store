@@ -29,17 +29,17 @@ export function AdminShell({ children, adminName }: { children: React.ReactNode;
     <nav className="flex flex-col gap-0.5 p-3">
       {NAV.map((n) =>
         n.soon ? (
-          <span key={n.href} className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-stone-400 cursor-not-allowed">
+          <span key={n.href} className="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-500">
             <span className="w-4 text-center">{n.icon}</span>
             {n.label}
-            <span className="ms-auto rounded bg-stone-100 px-1.5 text-[10px]">المرحلة 2</span>
+            <span className="ms-auto rounded bg-white/10 px-1.5 text-[10px]">المرحلة 2</span>
           </span>
         ) : (
           <Link
             key={n.href}
             href={n.href}
             onClick={() => setOpen(false)}
-            className={cx("flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold", active(n.href) ? "bg-stone-900 text-white" : "text-stone-700 hover:bg-stone-100")}
+            className={cx("flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold", active(n.href) ? "bg-brand text-white" : "text-slate-300 hover:bg-white/5 hover:text-white")}
           >
             <span className="w-4 text-center">{n.icon}</span>
             {n.label}
@@ -51,21 +51,21 @@ export function AdminShell({ children, adminName }: { children: React.ReactNode;
 
   return (
     <ToastProvider>
-      <div className="min-h-screen bg-stone-50 lg:flex">
-        <aside className="hidden lg:flex w-64 shrink-0 flex-col border-l border-stone-200 bg-white sticky top-0 h-screen">
-          <div className="h-16 flex items-center px-5 border-b border-stone-200 font-extrabold">لوحة التحكم</div>
+      <div className="min-h-screen bg-background lg:flex">
+        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-ink text-slate-300 lg:flex">
+          <div className="flex h-16 items-center gap-2 border-b border-white/10 px-5 font-extrabold text-white"><span className="size-3 rounded-[4px] bg-brand" aria-hidden />لوحة التحكم</div>
           <div className="flex-1 overflow-y-auto">{nav}</div>
           <Footer name={adminName} />
         </aside>
-        <div className="lg:hidden sticky top-0 z-40 flex h-14 items-center justify-between border-b border-stone-200 bg-white px-4">
+        <div className="lg:hidden sticky top-0 z-40 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4">
           <button onClick={() => setOpen(true)} className="text-2xl" aria-label="القائمة">☰</button>
           <span className="font-extrabold">لوحة التحكم</span>
-          <Link href="/" target="_blank" className="text-xs text-stone-500">المتجر ↗</Link>
+          <Link href="/" target="_blank" className="text-xs text-slate-500">المتجر ↗</Link>
         </div>
         {open && (
           <div className="lg:hidden fixed inset-0 z-50 bg-black/40" onClick={() => setOpen(false)}>
-            <div className="h-full w-72 bg-white flex flex-col" onClick={(e) => e.stopPropagation()}>
-              <div className="h-14 flex items-center px-5 border-b font-extrabold">لوحة التحكم</div>
+            <div className="flex h-full w-72 flex-col bg-ink text-slate-300" onClick={(e) => e.stopPropagation()}>
+              <div className="flex h-14 items-center border-b border-white/10 px-5 font-extrabold text-white">لوحة التحكم</div>
               <div className="flex-1 overflow-y-auto">{nav}</div>
               <Footer name={adminName} />
             </div>
@@ -79,15 +79,15 @@ export function AdminShell({ children, adminName }: { children: React.ReactNode;
 
 function Footer({ name }: { name: string }) {
   return (
-    <div className="border-t border-stone-200 p-3 flex items-center justify-between text-sm">
+    <div className="flex items-center justify-between border-t border-white/10 p-3 text-sm">
       <div className="flex items-center gap-2 min-w-0">
-        <span className="size-8 rounded-full bg-stone-900 text-white grid place-items-center font-bold">{name.slice(0, 1)}</span>
-        <span className="truncate font-semibold">{name}</span>
+        <span className="size-8 rounded-full bg-brand text-white grid place-items-center font-bold">{name.slice(0, 1)}</span>
+        <span className="truncate font-semibold text-white">{name}</span>
       </div>
       <div className="flex gap-1">
-        <Link href="/" target="_blank" className="rounded px-2 py-1 text-xs hover:bg-stone-100">المتجر</Link>
+        <Link href="/" target="_blank" className="rounded px-2 py-1 text-xs hover:bg-white/10">المتجر</Link>
         <button
-          className="rounded px-2 py-1 text-xs hover:bg-stone-100"
+          className="rounded px-2 py-1 text-xs hover:bg-white/10"
           onClick={async () => {
             await api("/auth/logout", { method: "POST" });
             window.location.href = "/admin/login";

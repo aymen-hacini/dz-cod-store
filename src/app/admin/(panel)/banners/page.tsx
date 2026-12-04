@@ -35,11 +35,11 @@ export default function Banners() {
         {!rows ? <Spinner /> : rows.length === 0 ? <Empty>لا توجد بانرات</Empty> : (
           <div className="grid sm:grid-cols-2 gap-3 p-3">
             {rows.map((b) => (
-              <div key={b.id} className="rounded-xl border border-stone-200 overflow-hidden">
+              <div key={b.id} className="rounded-xl border border-slate-200 overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={b.image} alt="" className="w-full h-36 object-cover" />
                 <div className="flex items-center justify-between p-2 text-sm">
-                  <span className="font-bold truncate">{b.title || "بدون عنوان"} {!b.active && <span className="text-xs text-stone-400">(مخفي)</span>}</span>
+                  <span className="font-bold truncate">{b.title || "بدون عنوان"} {!b.active && <span className="text-xs text-slate-400">(مخفي)</span>}</span>
                   <span className="flex gap-1">
                     <Button size="sm" variant="secondary" onClick={() => setEdit(b)}>تعديل</Button>
                     <Button size="sm" variant="ghost" onClick={async () => { if (confirm("حذف؟")) { await api(`/admin/banners/${b.id}`, { method: "DELETE" }); load(); } }}>حذف</Button>

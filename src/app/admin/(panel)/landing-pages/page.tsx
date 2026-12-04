@@ -42,12 +42,12 @@ export default function LandingPages() {
       />
       <Card>
         {!rows ? <Spinner /> : rows.length === 0 ? <Empty>لا توجد صفحات بعد. منشئ الصفحات بالذكاء الاصطناعي يأتي في المرحلة 3.</Empty> : (
-          <div className="divide-y divide-stone-100">
+          <div className="divide-y divide-slate-100">
             {rows.map((r) => (
               <div key={r.id} className="flex flex-wrap items-center gap-3 p-3 text-sm">
                 <div className="flex-1 min-w-48">
-                  <div className="font-bold">{r.title} {!r.active && <span className="text-xs text-stone-400">(متوقفة)</span>}</div>
-                  <div className="text-xs text-stone-500">{r.productName} · {r.orders} طلب</div>
+                  <div className="font-bold">{r.title} {!r.active && <span className="text-xs text-slate-400">(متوقفة)</span>}</div>
+                  <div className="text-xs text-slate-500">{r.productName} · {r.orders} طلب</div>
                 </div>
                 <a href={`/lp/${r.slug}`} target="_blank" className="text-xs underline num" dir="ltr">/lp/{r.slug}</a>
                 <Button size="sm" variant="secondary" onClick={() => navigator.clipboard.writeText(`${location.origin}/lp/${r.slug}`).then(() => toast("تم نسخ الرابط"))}>نسخ الرابط</Button>
@@ -75,7 +75,7 @@ export default function LandingPages() {
             <Label label="الصور" hint="إذا تركتها فارغة تستعمل صور صفحة المنتج"><ImagesInput tall value={edit.images} onChange={(v) => setEdit({ ...edit, images: v })} /></Label>
             <div>
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold text-stone-600">عروض خاصة بهذه الصفحة (اختياري)</span>
+                <span className="text-xs font-bold text-slate-600">عروض خاصة بهذه الصفحة (اختياري)</span>
                 <Button size="sm" variant="secondary" onClick={() => setEdit({ ...edit, offers: [...(edit.offers ?? []), { qty: (edit.offers?.length ?? 0) + 1, price: 0, label: "" }] })}>+ عرض</Button>
               </div>
               {(edit.offers ?? []).map((o, i) => (

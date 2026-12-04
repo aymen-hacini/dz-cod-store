@@ -24,7 +24,7 @@ export default async function LandingPage({ params }: Props) {
   return (
     <div style={brandStyle(settings.primaryColor)} className="bg-white pb-28">
       <div className="mx-auto max-w-xl">
-        {lp.headline && <h1 className="px-4 py-4 text-center text-2xl font-extrabold leading-snug">{lp.headline}</h1>}
+        {lp.headline && <h1 className="px-4 py-5 text-center text-2xl font-extrabold leading-snug text-ink">{lp.headline}</h1>}
         {lp.images.map((src, i) => (
           // eslint-disable-next-line @next/next/no-img-element
           <img key={src + i} src={src} alt={i === 0 ? lp.title : ""} loading={i < 2 ? "eager" : "lazy"} className="w-full block" />
@@ -33,7 +33,7 @@ export default async function LandingPage({ params }: Props) {
           <TrustBadges />
           <OrderForm product={lp.product} wilayas={wilayas} landingPageId={lp.id} askCommune={settings.askCommune} allowDesk={settings.allowDesk} />
           {settings.phone && (
-            <a href={`tel:${settings.phone}`} className="block text-center text-sm text-stone-600">
+            <a href={`tel:${settings.phone}`} className="block text-center text-sm text-slate-600">
               للاستفسار اتصل بنا: <span className="num font-bold">{settings.phone}</span>
             </a>
           )}

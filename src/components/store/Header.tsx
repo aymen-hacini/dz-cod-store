@@ -5,9 +5,9 @@ type Cat = { id: number; name: string; slug: string };
 
 export function Header({ settings, categories }: { settings: StoreSettings; categories: Cat[] }) {
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-stone-200">
+    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
       {settings.announcement && (
-        <div className="bg-brand-ink text-white text-center text-sm py-1.5 px-3">{settings.announcement}</div>
+        <div className="bg-brand px-3 py-1.5 text-center text-[13px] font-semibold text-white">{settings.announcement}</div>
       )}
       <div className="mx-auto max-w-6xl px-4 h-16 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2 min-w-0">
@@ -15,11 +15,11 @@ export function Header({ settings, categories }: { settings: StoreSettings; cate
             // eslint-disable-next-line @next/next/no-img-element
             <img src={settings.logo} alt={settings.storeName} className="h-10 w-auto" />
           ) : (
-            <span className="text-xl font-extrabold truncate">{settings.storeName}</span>
+            <span className="flex items-center gap-2 truncate text-xl font-extrabold text-ink"><span className="size-3.5 rounded-[5px] bg-brand" aria-hidden />{settings.storeName}</span>
           )}
         </Link>
         {settings.phone && (
-          <a href={`tel:${settings.phone}`} className="flex items-center gap-2 rounded-full bg-stone-100 px-3 py-1.5 text-sm font-bold">
+          <a href={`tel:${settings.phone}`} className="flex items-center gap-2 rounded-full bg-brand-soft px-3.5 py-2 text-sm font-bold text-brand">
             <PhoneIcon />
             <span className="num">{settings.phone}</span>
           </a>
@@ -31,7 +31,7 @@ export function Header({ settings, categories }: { settings: StoreSettings; cate
             <Link
               key={c.id}
               href={`/c/${c.slug}`}
-              className="whitespace-nowrap rounded-full border border-stone-200 px-4 py-1 text-sm hover:border-brand hover:text-brand-ink hover:bg-brand/10"
+              className="whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold text-slate-600 hover:bg-brand-soft hover:text-brand"
             >
               {c.name}
             </Link>

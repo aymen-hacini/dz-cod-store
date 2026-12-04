@@ -10,7 +10,7 @@ export const storeSettingsSchema = z.object({
   facebook: z.string().nullable().default(null),
   instagram: z.string().nullable().default(null),
   tiktok: z.string().nullable().default(null),
-  primaryColor: z.string().max(20).default("#f59e0b"),
+  primaryColor: z.string().max(20).default("#2447f5"),
   announcement: z.string().max(200).nullable().default(null),
   thankYouMessage: z.string().max(500).default("شكرا لطلبك! سنتصل بك قريبا لتأكيد الطلب."),
   /** Ask for the baladiya in the checkout form */

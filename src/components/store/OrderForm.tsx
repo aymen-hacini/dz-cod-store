@@ -22,16 +22,16 @@ function priceFor(unit: number, offers: Offer[], qty: number) {
 }
 
 const inputBase =
-  "w-full rounded-xl border border-stone-300 bg-white py-3 ps-14 pe-3 text-[15px] outline-none focus:border-brand focus:ring-2 focus:ring-brand/30 transition";
+  "w-full rounded-2xl border border-slate-200 bg-slate-50/60 py-3.5 pr-12 pl-3 text-[15px] text-ink outline-none placeholder:text-slate-400 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/15 transition aria-[invalid=true]:border-red-400";
 
 function Field({ label, required, icon, error, children }: { label: string; required?: boolean; icon: React.ReactNode; error?: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-sm font-bold text-blue-950">
+      <span className="mb-1.5 block text-sm font-bold text-ink">
         {label} {required && <span className="text-red-600">*</span>}
       </span>
       <span className="relative block">
-        <span className="pointer-events-none absolute inset-y-1.5 start-1.5 flex w-10 items-center justify-center rounded-lg bg-stone-100 text-stone-600">
+        <span className="pointer-events-none absolute inset-y-0 start-0 flex w-12 items-center justify-center text-brand/70">
           {icon}
         </span>
         {children}
@@ -86,7 +86,6 @@ export function OrderForm({
   const [phone, setPhone] = useState("");
   const [wilayaCode, setWilayaCode] = useState<number | "">("");
   const [communeId, setCommuneId] = useState<number | "">("");
-  const [address, setAddress] = useState("");
   const [deliveryChoice, setDelivery] = useState<"home" | "desk">("home");
   const [qty, setQty] = useState(product.offers[0]?.qty ?? 1);
   const [communesData, setCommunesData] = useState<{ code: number; items: Commune[] } | null>(null);
@@ -141,12 +140,11 @@ export function OrderForm({
           phone: p,
           wilayaCode: wilayaCode || null,
           communeId: communeId || null,
-          address: address || null,
           landingPageId: landingPageId ?? null,
         }),
       }).catch(() => {});
     }, 1200);
-  }, [draftToken, phone, name, wilayaCode, communeId, address, qty, product.id, landingPageId]);
+  }, [draftToken, phone, name, wilayaCode, communeId, qty, product.id, landingPageId]);
 
   function validate() {
     const e: Record<string, string> = {};
@@ -175,7 +173,6 @@ export function OrderForm({
           phone,
           wilayaCode,
           communeId: communeId || null,
-          address: address.trim() || null,
           deliveryType: delivery,
           landingPageId: landingPageId ?? null,
           source: params.get("utm_source") ?? params.get("src") ?? null,
@@ -201,147 +198,159 @@ export function OrderForm({
   }
 
   return (
-    <form id={formId} onSubmit={submit} noValidate className="scroll-mt-24 rounded-3xl bg-white p-4 sm:p-6 shadow-[0_8px_30px_rgba(0,0,0,0.08)] border border-stone-200">
-      <h2 className="text-center text-xl font-extrabold mb-5">{title}</h2>
+    <form id={formId} onSubmit={submit} noValidate className="scroll-mt-24 overflow-hidden rounded-[28px] border border-brand/15 bg-white shadow-[0_24px_60px_-28px_rgba(36,71,245,0.45)]">
+      <div className="bg-brand px-5 pb-6 pt-5 text-white">
+        <h2 className="text-xl font-extrabold">{title}</h2>
+        <p className="mt-1 text-sm text-white/80">املأ معلوماتك وسنتصل بك لتأكيد الطلب. الدفع عند الاستلام.</p>
+      </div>
 
-      {product.offers.length > 1 && (
-        <div className="mb-5 grid gap-2">
-          {product.offers.map((o) => {
-            const active = o.qty === qty;
-            const full = product.price * o.qty;
-            return (
-              <button
-                type="button"
-                key={o.qty}
-                onClick={() => setQty(o.qty)}
-                className={`flex items-center justify-between rounded-2xl border-2 px-4 py-3 text-right transition ${active ? "border-brand bg-brand/10" : "border-stone-200 hover:border-stone-300"}`}
-              >
-                <span className="flex items-center gap-3">
-                  <span className={`size-5 rounded-full border-2 grid place-items-center ${active ? "border-brand" : "border-stone-300"}`}>
-                    {active && <span className="size-2.5 rounded-full bg-brand" />}
+      <div className="-mt-3 rounded-t-[22px] bg-white px-4 pt-5 sm:px-6">
+        {product.offers.length > 1 && (
+          <fieldset className="mb-5 grid gap-2">
+            <legend className="mb-2 text-sm font-bold text-ink">اختر العرض</legend>
+            {product.offers.map((o) => {
+              const active = o.qty === qty;
+              const full = product.price * o.qty;
+              const saved = full - o.price;
+              return (
+                <button
+                  type="button"
+                  key={o.qty}
+                  aria-pressed={active}
+                  onClick={() => setQty(o.qty)}
+                  className={`flex items-center justify-between rounded-2xl border-2 px-4 py-3 text-right transition-colors ${active ? "border-brand bg-brand-soft" : "border-slate-200 hover:border-brand/40"}`}
+                >
+                  <span className="flex items-center gap-3">
+                    <span className={`grid size-5 place-items-center rounded-full border-2 ${active ? "border-brand" : "border-slate-300"}`}>
+                      {active && <span className="size-2.5 rounded-full bg-brand" />}
+                    </span>
+                    <span>
+                      <span className="block font-bold text-ink">{o.label ?? `${o.qty} قطع`}</span>
+                      {saved > 0 && <span className="mt-0.5 inline-block rounded-full bg-amber-100 px-2 text-[11px] font-bold text-amber-800">وفّر {dzd(saved)}</span>}
+                    </span>
                   </span>
-                  <span className="font-bold">{o.label ?? `${o.qty} قطع`}</span>
-                </span>
-                <span className="text-left">
-                  <span className="block font-extrabold">{dzd(o.price)}</span>
-                  {full > o.price && <span className="block text-xs text-stone-400 line-through">{dzd(full)}</span>}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+                  <span className="text-left">
+                    <span className="block text-lg font-extrabold text-ink">{dzd(o.price)}</span>
+                    {saved > 0 && <span className="block text-xs text-slate-400 line-through">{dzd(full)}</span>}
+                  </span>
+                </button>
+              );
+            })}
+          </fieldset>
+        )}
 
-      <div className="space-y-4">
-        <Field label="الإسم" required icon={I.user} error={errors.name}>
-          <input className={inputBase} placeholder="الإسم" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field label="الهاتف" required icon={I.phone} error={errors.phone}>
-          <input
-            className={`${inputBase} text-right`}
-            placeholder="الهاتف"
-            inputMode="tel"
-            autoComplete="tel"
-            dir="ltr"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-          />
-        </Field>
-        <Field label="الولاية" required icon={I.sign} error={errors.wilaya}>
-          <select
-            className={`${inputBase} appearance-none`}
-            value={wilayaCode}
-            onChange={(e) => {
-              setWilayaCode(e.target.value ? Number(e.target.value) : "");
-              setCommuneId("");
-            }}
-          >
-            <option value="">الولاية</option>
-            {wilayas.map((w) => (
-              <option key={w.code} value={w.code}>
-                {String(w.code).padStart(2, "0")} - {w.nameAr}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {askCommune && (
-          <Field label="البلدية" required icon={I.home} error={errors.commune}>
-            <select
-              className={`${inputBase} appearance-none disabled:bg-stone-50`}
-              value={communeId}
-              disabled={!wilayaCode || loadingCommunes}
-              onChange={(e) => setCommuneId(e.target.value ? Number(e.target.value) : "")}
-            >
-              <option value="">{loadingCommunes ? "جار التحميل..." : wilayaCode ? "البلدية" : "اختر الولاية أولا"}</option>
-              {communes.map((c) => (
-                <option key={c.id} value={c.id}>{c.nameAr}</option>
-              ))}
-            </select>
+        <div className="space-y-4">
+          <Field label="الإسم" required icon={I.user} error={errors.name}>
+            <input className={inputBase} placeholder="الاسم واللقب" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!errors.name} />
           </Field>
-        )}
-        <Field label="العنوان" icon={I.pin}>
-          <input className={inputBase} placeholder="العنوان" autoComplete="street-address" value={address} onChange={(e) => setAddress(e.target.value)} />
-        </Field>
-
-        {deskOk && (
-          <div className="grid grid-cols-2 gap-2">
-            {(
-              [
-                ["home", "توصيل للمنزل", wilaya ? (commune?.homePrice ?? wilaya.homePrice) : null],
-                ["desk", "التوصيل للمكتب", wilaya?.deskPrice ?? null],
-              ] as const
-            ).map(([k, label, price]) => (
-              <button
-                type="button"
-                key={k}
-                onClick={() => setDelivery(k)}
-                className={`rounded-xl border-2 px-3 py-2.5 text-sm font-bold transition ${delivery === k ? "border-brand bg-brand/10" : "border-stone-200"}`}
+          <Field label="الهاتف" required icon={I.phone} error={errors.phone}>
+            <input
+              className={`${inputBase} text-right`}
+              placeholder="05 / 06 / 07 ..."
+              inputMode="tel"
+              autoComplete="tel"
+              dir="ltr"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              aria-invalid={!!errors.phone}
+            />
+          </Field>
+          <div className={askCommune ? "grid gap-4 sm:grid-cols-2" : ""}>
+            <Field label="الولاية" required icon={I.sign} error={errors.wilaya}>
+              <select
+                className={`${inputBase} appearance-none`}
+                value={wilayaCode}
+                onChange={(e) => {
+                  setWilayaCode(e.target.value ? Number(e.target.value) : "");
+                  setCommuneId("");
+                }}
               >
-                {label}
-                {price != null && !product.freeShipping && <span className="block text-xs font-semibold text-stone-500">{dzd(price)}</span>}
-              </button>
-            ))}
+                <option value="">اختر الولاية</option>
+                {wilayas.map((w) => (
+                  <option key={w.code} value={w.code}>
+                    {String(w.code).padStart(2, "0")} - {w.nameAr}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {askCommune && (
+              <Field label="البلدية" required icon={I.home} error={errors.commune}>
+                <select
+                  className={`${inputBase} appearance-none disabled:bg-slate-50 disabled:text-slate-400`}
+                  value={communeId}
+                  disabled={!wilayaCode || loadingCommunes}
+                  onChange={(e) => setCommuneId(e.target.value ? Number(e.target.value) : "")}
+                >
+                  <option value="">{loadingCommunes ? "جار التحميل..." : wilayaCode ? "اختر البلدية" : "اختر الولاية أولا"}</option>
+                  {communes.map((c) => (
+                    <option key={c.id} value={c.id}>{c.nameAr}</option>
+                  ))}
+                </select>
+              </Field>
+            )}
           </div>
-        )}
+
+          {deskOk && (
+            <div role="radiogroup" aria-label="طريقة التوصيل" className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1">
+              {(
+                [
+                  ["home", "إلى المنزل", wilaya ? (commune?.homePrice ?? wilaya.homePrice) : null],
+                  ["desk", "إلى مكتب الشحن", wilaya?.deskPrice ?? null],
+                ] as const
+              ).map(([k, label, price]) => (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={delivery === k}
+                  key={k}
+                  onClick={() => setDelivery(k)}
+                  className={`rounded-xl px-3 py-2 text-sm font-bold transition-colors ${delivery === k ? "bg-white text-brand shadow-sm" : "text-slate-500"}`}
+                >
+                  {label}
+                  {price != null && !product.freeShipping && <span className="block text-xs font-semibold opacity-70">{dzd(price)}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className="mt-5 rounded-2xl bg-stone-100 p-4 text-[15px]">
-        <div className="flex justify-between py-1">
-          <span className="flex items-center gap-2 font-semibold">🛒 سعر المنتج</span>
-          <span className="font-bold">{dzd(subtotal)}</span>
-        </div>
-        <div className="flex justify-between py-1">
-          <span className="flex items-center gap-2 font-semibold">🚚 سعر التوصيل</span>
-          <span className="font-bold">{product.freeShipping ? "مجاني" : dzd(shipping)}</span>
-        </div>
-        <div className="my-2 border-t-2 border-stone-300" />
-        <div className="flex justify-between py-1 text-lg">
-          <span className="font-extrabold">🧾 المجموع</span>
-          <span className="font-extrabold">{dzd(total)}</span>
+      {/* receipt */}
+      <div className="relative mx-4 mt-5 sm:mx-6">
+        <div className="rounded-2xl border border-dashed border-brand/30 bg-brand-soft/60 px-4 py-3 text-[15px]">
+          <div className="flex justify-between py-1 text-slate-600">
+            <span>سعر المنتج <span className="text-xs">× {qty}</span></span>
+            <span className="font-bold text-ink">{dzd(subtotal)}</span>
+          </div>
+          <div className="flex justify-between py-1 text-slate-600">
+            <span>سعر التوصيل</span>
+            <span className="font-bold text-ink">{product.freeShipping ? "مجاني" : shipping == null ? "اختر الولاية" : dzd(shipping)}</span>
+          </div>
+          <div className="mt-2 flex items-baseline justify-between border-t border-dashed border-brand/30 pt-3">
+            <span className="font-extrabold text-ink">المجموع</span>
+            <span className="text-2xl font-extrabold text-brand">{dzd(total ?? subtotal)}</span>
+          </div>
         </div>
       </div>
 
-      <div className="mt-4 flex items-stretch rounded-xl border border-stone-300 overflow-hidden bg-white">
-        <button type="button" aria-label="زيادة" className="w-14 text-2xl font-bold hover:bg-stone-50" onClick={() => setQty((q) => Math.min(q + 1, 50))}>+</button>
-        <div className="flex-1 grid place-items-center text-lg font-bold border-x border-stone-300 py-2.5 num">{qty}</div>
-        <button type="button" aria-label="إنقاص" className="w-14 text-2xl font-bold hover:bg-stone-50" onClick={() => setQty((q) => Math.max(q - 1, 1))}>−</button>
+      <div className="px-4 pb-5 pt-4 sm:px-6">
+        <div className="flex items-stretch gap-3">
+          <div className="flex items-stretch overflow-hidden rounded-2xl border border-slate-200" aria-label="الكمية">
+            <button type="button" aria-label="زيادة" className="w-11 text-xl font-bold text-ink hover:bg-slate-50" onClick={() => setQty((q) => Math.min(q + 1, 50))}>+</button>
+            <div className="num grid w-10 place-items-center border-x border-slate-200 text-lg font-bold">{qty}</div>
+            <button type="button" aria-label="إنقاص" className="w-11 text-xl font-bold text-ink hover:bg-slate-50" onClick={() => setQty((q) => Math.max(q - 1, 1))}>−</button>
+          </div>
+          <button
+            type="submit"
+            disabled={submitting || !product.inStock}
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand py-4 text-lg font-extrabold text-white transition hover:bg-brand-deep focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/30 active:scale-[.99] disabled:opacity-60"
+          >
+            {submitting ? <span className="size-5 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <BagIcon />}
+            {product.inStock ? (submitting ? "جار إرسال الطلب..." : "اطلب الآن") : "نفدت الكمية"}
+          </button>
+        </div>
+        {serverError && <div role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{serverError}</div>}
       </div>
-
-      {serverError && <div className="mt-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-semibold p-3">{serverError}</div>}
-
-      <button
-        type="submit"
-        disabled={submitting || !product.inStock}
-        className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-brand py-4 text-lg font-extrabold text-white shadow-lg shadow-brand/30 transition hover:brightness-105 active:scale-[.99] disabled:opacity-60"
-      >
-        {submitting ? (
-          <span className="size-5 rounded-full border-2 border-white border-t-transparent animate-spin" />
-        ) : (
-          <BagIcon />
-        )}
-        {product.inStock ? (submitting ? "جار إرسال الطلب..." : "إشتري الآن") : "نفدت الكمية"}
-      </button>
-      <p className="mt-3 text-center text-xs text-stone-500">الدفع عند الاستلام. سنتصل بك لتأكيد الطلب قبل الإرسال.</p>
     </form>
   );
 }

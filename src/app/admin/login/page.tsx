@@ -8,9 +8,9 @@ export default function Login() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
-    <div className="min-h-screen grid place-items-center bg-stone-100 px-4">
+    <div className="grid min-h-screen place-items-center bg-ink px-4">
       <form
-        className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-sm border border-stone-200 space-y-4"
+        className="w-full max-w-sm space-y-4 rounded-[24px] bg-white p-7 shadow-2xl"
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
@@ -27,10 +27,10 @@ export default function Login() {
         }}
       >
         <h1 className="text-xl font-extrabold text-center">تسجيل الدخول</h1>
-        <input className="w-full h-11 rounded-lg border border-stone-300 px-3" type="email" placeholder="البريد الإلكتروني" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <input className="w-full h-11 rounded-lg border border-stone-300 px-3" type="password" placeholder="كلمة المرور" dir="ltr" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <input className="h-11 w-full rounded-xl border border-slate-300 px-3 outline-none focus:border-brand focus:ring-4 focus:ring-brand/15" type="email" placeholder="البريد الإلكتروني" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <input className="h-11 w-full rounded-xl border border-slate-300 px-3 outline-none focus:border-brand focus:ring-4 focus:ring-brand/15" type="password" placeholder="كلمة المرور" dir="ltr" value={password} onChange={(e) => setPassword(e.target.value)} required />
         {err && <p className="text-sm text-red-600 font-semibold">{err}</p>}
-        <button disabled={busy} className="w-full h-11 rounded-lg bg-stone-900 text-white font-bold disabled:opacity-60">{busy ? "..." : "دخول"}</button>
+        <button disabled={busy} className="h-11 w-full rounded-xl bg-brand font-bold text-white hover:bg-brand-deep disabled:opacity-60">{busy ? "..." : "دخول"}</button>
       </form>
     </div>
   );

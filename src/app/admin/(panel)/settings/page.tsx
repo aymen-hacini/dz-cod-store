@@ -57,8 +57,8 @@ export default function Settings() {
 
       <Card className="p-4 space-y-3">
         <h2 className="font-extrabold">مفاتيح API</h2>
-        <p className="text-sm text-stone-500">
-          للتطبيق المحمول أو أي مشروع آخر. أرسل المفتاح في الترويسة <code dir="ltr" className="rounded bg-stone-100 px-1">Authorization: Bearer sk_...</code>.{" "}
+        <p className="text-sm text-slate-500">
+          للتطبيق المحمول أو أي مشروع آخر. أرسل المفتاح في الترويسة <code dir="ltr" className="rounded bg-slate-100 px-1">Authorization: Bearer sk_...</code>.{" "}
           <a href="/docs" target="_blank" className="underline">توثيق الـ API</a>
         </p>
         <div className="flex gap-2">
@@ -81,12 +81,12 @@ export default function Settings() {
             <code dir="ltr" className="block break-all bg-white rounded p-2 select-all">{newTok}</code>
           </div>
         )}
-        <div className="divide-y divide-stone-100">
+        <div className="divide-y divide-slate-100">
           {tokens.map((t) => (
             <div key={t.id} className="flex items-center justify-between py-2 text-sm">
               <div>
                 <div className="font-bold">{t.name}</div>
-                <div className="text-xs text-stone-500">أنشئ {formatDate(t.createdAt)} · آخر استعمال {t.lastUsedAt ? formatDate(t.lastUsedAt) : "—"}</div>
+                <div className="text-xs text-slate-500">أنشئ {formatDate(t.createdAt)} · آخر استعمال {t.lastUsedAt ? formatDate(t.lastUsedAt) : "—"}</div>
               </div>
               <Button size="sm" variant="ghost" onClick={async () => { if (confirm("إلغاء المفتاح؟")) { await api(`/admin/api-tokens/${t.id}`, { method: "DELETE" }); loadTokens(); } }}>إلغاء</Button>
             </div>

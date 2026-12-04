@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 
 /** Black "order now" bar pinned to the bottom, hidden while the form is on screen. */
-export function StickyOrderBar({ label = "إطلب الآن", target = "order-form" }: { label?: string; target?: string }) {
+export function StickyOrderBar({ label = "اطلب الآن", target = "order-form" }: { label?: string; target?: string }) {
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     const el = document.getElementById(target);
@@ -15,7 +15,7 @@ export function StickyOrderBar({ label = "إطلب الآن", target = "order-fo
     <div className={`fixed inset-x-0 bottom-0 z-40 p-3 transition-transform duration-300 ${hidden ? "translate-y-full" : ""}`}>
       <button
         onClick={() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" })}
-        className="mx-auto flex w-full max-w-xl items-center justify-center gap-2 rounded-xl bg-black py-3.5 text-white font-bold ring-2 ring-red-500/70 shadow-xl"
+        className="mx-auto flex w-full max-w-xl items-center justify-center gap-2 rounded-2xl bg-brand py-4 text-lg font-extrabold text-white shadow-[0_12px_30px_-10px_rgba(36,71,245,0.7)] ring-4 ring-white"
       >
         <BagIcon />
         {label}

@@ -83,7 +83,7 @@ export default function Shipping() {
       <Card>
         {!rows ? <Spinner /> : (
           <table className="w-full text-sm">
-            <thead className="bg-stone-50 text-xs text-stone-500">
+            <thead className="bg-slate-50 text-xs text-slate-500">
               <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-right"><th>الولاية</th><th>للمنزل (د.ج)</th><th>للمكتب (د.ج)</th><th>المكتب متاح</th><th>التوصيل مفعل</th><th></th></tr>
             </thead>
             <tbody>
@@ -91,21 +91,21 @@ export default function Shipping() {
                 const w = val(w0);
                 return (
                   <Fragment key={w.code}>
-                    <tr className={`border-t border-stone-100 [&>td]:px-3 [&>td]:py-1.5 ${dirty[w.code] ? "bg-amber-50" : ""}`}>
+                    <tr className={`border-t border-slate-100 [&>td]:px-3 [&>td]:py-1.5 ${dirty[w.code] ? "bg-amber-50" : ""}`}>
                       <td className="font-bold whitespace-nowrap">{String(w.code).padStart(2, "0")} - {w.nameAr}</td>
                       <td><Input type="number" min={0} className="w-24 h-8" value={w.homePrice} onChange={(e) => change(w.code, { homePrice: Number(e.target.value) })} /></td>
                       <td><Input type="number" min={0} className="w-24 h-8" value={w.deskPrice} disabled={!w.deskAvailable} onChange={(e) => change(w.code, { deskPrice: Number(e.target.value) })} /></td>
                       <td><Toggle checked={w.deskAvailable} onChange={(v) => change(w.code, { deskAvailable: v })} /></td>
                       <td><Toggle checked={w.active} onChange={(v) => change(w.code, { active: v })} /></td>
-                      <td><button className="text-xs underline text-stone-500" onClick={() => toggleOpen(w.code)}>{open === w.code ? "إخفاء البلديات" : "البلديات"}</button></td>
+                      <td><button className="text-xs underline text-slate-500" onClick={() => toggleOpen(w.code)}>{open === w.code ? "إخفاء البلديات" : "البلديات"}</button></td>
                     </tr>
                     {open === w.code && (
                       <tr>
-                        <td colSpan={6} className="bg-stone-50 p-3">
+                        <td colSpan={6} className="bg-slate-50 p-3">
                           {!communes.length ? <Spinner /> : (
                             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
                               {communes.map((c) => (
-                                <div key={c.id} className="flex items-center gap-2 rounded-lg bg-white border border-stone-200 px-2 py-1.5">
+                                <div key={c.id} className="flex items-center gap-2 rounded-lg bg-white border border-slate-200 px-2 py-1.5">
                                   <span className="flex-1 text-xs font-semibold truncate">{c.nameAr}</span>
                                   <Input
                                     type="number"

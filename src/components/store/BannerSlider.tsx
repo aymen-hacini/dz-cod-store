@@ -25,7 +25,7 @@ export function BannerSlider({ banners }: { banners: Banner[] }) {
     <div className="relative">
       <div
         ref={ref}
-        className="flex overflow-x-auto snap-x snap-mandatory no-scrollbar rounded-3xl"
+        className="flex snap-x snap-mandatory overflow-x-auto rounded-[28px] no-scrollbar"
         onScroll={(e) => {
           const el = e.currentTarget;
           const idx = Math.round(Math.abs(el.scrollLeft) / el.clientWidth);

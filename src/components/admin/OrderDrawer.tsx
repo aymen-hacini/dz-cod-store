@@ -118,21 +118,21 @@ export function OrderDrawer({ id, wilayas, onClose, onChanged, onShip }: { id: n
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onMouseDown={onClose}>
       <div className="h-full w-full max-w-xl overflow-y-auto bg-white shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-stone-200 bg-white px-5 py-3">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3">
           <div className="flex items-center gap-3">
             <h2 className="text-lg font-extrabold num">#{id}</h2>
             {o && <StatusBadge s={o.status} />}
           </div>
-          <button onClick={onClose} className="size-8 rounded-lg hover:bg-stone-100 text-xl" aria-label="إغلاق">×</button>
+          <button onClick={onClose} className="size-8 rounded-lg hover:bg-slate-100 text-xl" aria-label="إغلاق">×</button>
         </div>
         {!o ? (
           <Spinner />
         ) : (
           <div className="p-5 space-y-6">
             {/* quick actions */}
-            <div className="rounded-2xl bg-stone-50 p-4 space-y-3">
+            <div className="rounded-2xl bg-slate-50 p-4 space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                <a href={`tel:${o.phone}`} className="inline-flex h-10 items-center gap-2 rounded-lg bg-stone-900 px-4 text-sm font-bold text-white">📞 اتصال <span className="num">{o.phone}</span></a>
+                <a href={`tel:${o.phone}`} className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-bold text-white">📞 اتصال <span className="num">{o.phone}</span></a>
                 <a href={waLink(o.phone)} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center rounded-lg bg-green-600 px-4 text-sm font-bold text-white">واتساب</a>
                 {o.callAttempts > 0 && <span className="text-xs text-sky-700">محاولات الاتصال: {o.callAttempts}</span>}
               </div>
@@ -148,7 +148,7 @@ export function OrderDrawer({ id, wilayas, onClose, onChanged, onShip }: { id: n
                   </div>
                 </>
               )}
-              <div className="flex items-center gap-2 border-t border-stone-200 pt-3">
+              <div className="flex items-center gap-2 border-t border-slate-200 pt-3">
                 {o.carrier ? (
                   <span className="text-sm">
                     شركة الشحن: <b>{CARRIERS.find((c) => c.id === o.carrier)?.name ?? o.carrier}</b>
@@ -157,7 +157,7 @@ export function OrderDrawer({ id, wilayas, onClose, onChanged, onShip }: { id: n
                 ) : o.status === "confirmed" ? (
                   <Button onClick={() => onShip(o.id)}>إرسال لشركة الشحن</Button>
                 ) : (
-                  <span className="text-xs text-stone-500">🔒 يجب تأكيد الطلب قبل إرساله لشركة الشحن</span>
+                  <span className="text-xs text-slate-500">🔒 يجب تأكيد الطلب قبل إرساله لشركة الشحن</span>
                 )}
               </div>
             </div>
@@ -197,10 +197,10 @@ export function OrderDrawer({ id, wilayas, onClose, onChanged, onShip }: { id: n
               {o.items.map((it) => {
                 const f = form.items?.find((x) => x.productId === it.productId);
                 return (
-                  <div key={it.id} className="flex items-center justify-between rounded-xl border border-stone-200 p-3 text-sm">
+                  <div key={it.id} className="flex items-center justify-between rounded-xl border border-slate-200 p-3 text-sm">
                     <div>
                       <div className="font-bold">{it.productName}</div>
-                      {it.offerLabel && <div className="text-xs text-stone-500">{it.offerLabel}</div>}
+                      {it.offerLabel && <div className="text-xs text-slate-500">{it.offerLabel}</div>}
                     </div>
                     <div className="flex items-center gap-3">
                       {editable && f && !["confirmed", "failed"].includes(o.status) ? (
@@ -221,7 +221,7 @@ export function OrderDrawer({ id, wilayas, onClose, onChanged, onShip }: { id: n
                   </div>
                 );
               })}
-              <div className="rounded-xl bg-stone-50 p-3 text-sm space-y-1.5">
+              <div className="rounded-xl bg-slate-50 p-3 text-sm space-y-1.5">
                 <div className="flex justify-between"><span>المنتجات</span><b>{dzd(o.subtotal)}</b></div>
                 <div className="flex justify-between items-center">
                   <span>التوصيل</span>
@@ -239,7 +239,7 @@ export function OrderDrawer({ id, wilayas, onClose, onChanged, onShip }: { id: n
                     <b>{dzd(o.discount)}</b>
                   )}
                 </div>
-                <div className="flex justify-between border-t border-stone-200 pt-1.5 text-base"><span className="font-extrabold">المجموع</span><b>{dzd(o.total)}</b></div>
+                <div className="flex justify-between border-t border-slate-200 pt-1.5 text-base"><span className="font-extrabold">المجموع</span><b>{dzd(o.total)}</b></div>
               </div>
             </section>
 
@@ -247,16 +247,16 @@ export function OrderDrawer({ id, wilayas, onClose, onChanged, onShip }: { id: n
               <Textarea value={form.note ?? ""} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="تظهر للفريق فقط" />
             </Label>
             <Button className="w-full" loading={saving} onClick={save}>حفظ التعديلات</Button>
-            {!editable && <p className="text-xs text-stone-500 text-center">الطلب لدى شركة الشحن: يمكن تعديل الملاحظة فقط.</p>}
+            {!editable && <p className="text-xs text-slate-500 text-center">الطلب لدى شركة الشحن: يمكن تعديل الملاحظة فقط.</p>}
 
             {o.previousOrders.length > 0 && (
               <section>
                 <h3 className="font-extrabold mb-2">طلبات سابقة لنفس الرقم ({o.previousOrders.length})</h3>
                 <div className="space-y-1">
                   {o.previousOrders.map((p) => (
-                    <div key={p.id} className="flex items-center justify-between text-sm rounded-lg bg-stone-50 px-3 py-2">
+                    <div key={p.id} className="flex items-center justify-between text-sm rounded-lg bg-slate-50 px-3 py-2">
                       <span className="num">#{p.id}</span>
-                      <span className="text-xs text-stone-500">{formatDate(p.createdAt)}</span>
+                      <span className="text-xs text-slate-500">{formatDate(p.createdAt)}</span>
                       <StatusBadge s={p.status} />
                       <b>{dzd(p.total)}</b>
                     </div>
@@ -267,10 +267,10 @@ export function OrderDrawer({ id, wilayas, onClose, onChanged, onShip }: { id: n
 
             <section>
               <h3 className="font-extrabold mb-2">السجل</h3>
-              <ol className="relative border-s-2 border-stone-200 ms-2 space-y-3">
+              <ol className="relative border-s-2 border-slate-200 ms-2 space-y-3">
                 {o.events.map((e) => (
                   <li key={e.id} className="ms-4">
-                    <span className={cx("absolute -start-[7px] mt-1.5 size-3 rounded-full", e.toStatus ? "bg-stone-900" : "bg-stone-300")} />
+                    <span className={cx("absolute -start-[7px] mt-1.5 size-3 rounded-full", e.toStatus ? "bg-brand" : "bg-slate-300")} />
                     <div className="text-sm">
                       {e.toStatus && (
                         <span className="font-bold">
@@ -278,9 +278,9 @@ export function OrderDrawer({ id, wilayas, onClose, onChanged, onShip }: { id: n
                           {STATUS_LABELS[e.toStatus]}
                         </span>
                       )}
-                      {e.message && <span className="text-stone-600"> {e.message}</span>}
+                      {e.message && <span className="text-slate-600"> {e.message}</span>}
                     </div>
-                    <div className="text-[11px] text-stone-400">
+                    <div className="text-[11px] text-slate-400">
                       {formatDate(e.createdAt)}
                       {e.adminName ? ` · ${e.adminName}` : ""}
                     </div>

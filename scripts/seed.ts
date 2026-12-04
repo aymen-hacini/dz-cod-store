@@ -4,19 +4,19 @@
  */
 import { sql } from "drizzle-orm";
 import data from "../src/data/algeria.json";
+import prices from "../src/data/shipping-prices.json";
 import { db, t } from "../src/db";
 import { createAdmin } from "../src/server/services/admins";
 import { updateSettings } from "../src/server/services/settings";
 
-// Default home / stop-desk prices by zone. Adjust them in the admin afterwards.
-const NORTH_CENTER = [9, 10, 15, 16, 35, 42, 44, 26, 2, 6, 19, 34, 4, 5, 18, 21, 23, 24, 25, 27, 29, 31, 13, 22, 36, 38, 41, 43, 48, 14, 20, 28, 40, 12, 46];
-const SOUTH_FAR = [1, 11, 33, 37, 49, 50, 52, 53, 54, 56];
+// Delivery prices (home / stop desk) taken from the ECOTRACK tariff sheet.
+// Wilayas missing from the sheet start disabled; a desk price of 0 means no stop desk.
+const PRICES = new Map(prices.map((p) => [p.code, p]));
 
 function defaults(code: number) {
-  if (code === 16) return { homePrice: 400, deskPrice: 300 };
-  if (NORTH_CENTER.includes(code)) return { homePrice: 700, deskPrice: 450 };
-  if (SOUTH_FAR.includes(code)) return { homePrice: 1500, deskPrice: 1000 };
-  return { homePrice: 950, deskPrice: 600 };
+  const p = PRICES.get(code);
+  if (!p) return { homePrice: 0, deskPrice: 0, deskAvailable: false, active: false };
+  return { homePrice: p.home, deskPrice: p.desk, deskAvailable: p.desk > 0, active: true };
 }
 
 async function main() {

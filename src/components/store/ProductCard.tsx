@@ -14,20 +14,20 @@ export type CardProduct = {
 export function ProductCard({ p }: { p: CardProduct }) {
   const off = p.comparePrice && p.comparePrice > p.price ? Math.round((1 - p.price / p.comparePrice) * 100) : 0;
   return (
-    <Link href={`/products/${p.slug}`} className="group rounded-2xl bg-white border border-stone-200 overflow-hidden flex flex-col hover:shadow-lg transition-shadow">
-      <div className="relative aspect-square bg-stone-100 overflow-hidden">
+    <Link href={`/products/${p.slug}`} className="group flex flex-col rounded-[24px] bg-white p-2 ring-1 ring-slate-200/70 transition hover:ring-brand/40">
+      <div className="relative aspect-square overflow-hidden rounded-[18px] bg-slate-100">
         {p.images[0] && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={p.images[0]} alt={p.name} loading="lazy" className="size-full object-cover group-hover:scale-105 transition-transform duration-500" />
+          <img src={p.images[0]} alt={p.name} loading="lazy" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
         )}
-        {off > 0 && <span className="absolute top-2 right-2 rounded-full bg-red-600 text-white text-xs font-bold px-2 py-0.5">-{off}%</span>}
-        {!p.inStock && <span className="absolute inset-x-0 bottom-0 bg-black/70 text-white text-center text-sm py-1">نفدت الكمية</span>}
+        {off > 0 && <span className="absolute right-2 top-2 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-extrabold text-ink">-{off}%</span>}
+        {!p.inStock && <span className="absolute inset-x-2 bottom-2 rounded-full bg-white/90 py-1 text-center text-xs font-bold text-slate-700">نفدت الكمية</span>}
       </div>
-      <div className="p-3 flex flex-col gap-1 flex-1">
-        <h3 className="text-sm font-bold leading-snug line-clamp-2">{p.name}</h3>
+      <div className="flex flex-1 flex-col gap-1.5 px-2 pb-2 pt-3">
+        <h3 className="line-clamp-2 text-sm font-bold leading-snug text-ink">{p.name}</h3>
         <div className="mt-auto flex items-baseline gap-2">
-          <span className="text-base font-extrabold">{dzd(p.price)}</span>
-          {off > 0 && <span className="text-xs text-stone-400 line-through">{dzd(p.comparePrice)}</span>}
+          <span className="text-base font-extrabold text-brand">{dzd(p.price)}</span>
+          {off > 0 && <span className="text-xs text-slate-400 line-through">{dzd(p.comparePrice)}</span>}
         </div>
       </div>
     </Link>

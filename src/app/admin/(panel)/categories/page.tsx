@@ -33,14 +33,14 @@ export default function Categories() {
       <PageHeader title="التصنيفات" actions={<Button onClick={() => setEdit({ name: "", active: true, sort: (rows?.length ?? 0) + 1 })}>+ تصنيف</Button>} />
       <Card>
         {!rows ? <Spinner /> : rows.length === 0 ? <Empty>لا توجد تصنيفات</Empty> : (
-          <div className="divide-y divide-stone-100">
+          <div className="divide-y divide-slate-100">
             {rows.map((c) => (
               <div key={c.id} className="flex items-center gap-3 p-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {c.image ? <img src={c.image} alt="" className="size-10 rounded-lg object-cover" /> : <span className="size-10 rounded-lg bg-stone-100" />}
+                {c.image ? <img src={c.image} alt="" className="size-10 rounded-lg object-cover" /> : <span className="size-10 rounded-lg bg-slate-100" />}
                 <div className="flex-1">
-                  <div className="font-bold">{c.name} {!c.active && <span className="text-xs text-stone-400">(مخفي)</span>}</div>
-                  <div className="text-xs text-stone-500" dir="ltr">/c/{c.slug} · {c.productCount} منتج</div>
+                  <div className="font-bold">{c.name} {!c.active && <span className="text-xs text-slate-400">(مخفي)</span>}</div>
+                  <div className="text-xs text-slate-500" dir="ltr">/c/{c.slug} · {c.productCount} منتج</div>
                 </div>
                 <Button size="sm" variant="secondary" onClick={() => setEdit(c)}>تعديل</Button>
                 <Button size="sm" variant="ghost" onClick={async () => { if (confirm("حذف التصنيف؟ المنتجات تبقى بدون تصنيف")) { await api(`/admin/categories/${c.id}`, { method: "DELETE" }); load(); } }}>حذف</Button>

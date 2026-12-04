@@ -7,5 +7,9 @@ export async function formWilayas(): Promise<FormWilaya[]> {
 }
 
 export function brandStyle(color: string) {
-  return { ["--brand" as string]: color } as React.CSSProperties;
+  return {
+    ["--brand" as string]: color,
+    ["--brand-deep" as string]: `color-mix(in srgb, ${color} 80%, black)`,
+    ["--brand-soft" as string]: `color-mix(in srgb, ${color} 7%, white)`,
+  } as React.CSSProperties;
 }

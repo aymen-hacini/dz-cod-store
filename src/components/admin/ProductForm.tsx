@@ -88,7 +88,7 @@ export function ProductForm({ id }: { id?: number }) {
         </Card>
         <Card className="p-4 space-y-3">
           <h3 className="font-extrabold text-sm">صور صفحة المنتج (الصور الطويلة)</h3>
-          <p className="text-xs text-stone-500">تعرض واحدة تحت الأخرى قبل استمارة الطلب، مثل صفحة 60 حزب.</p>
+          <p className="text-xs text-slate-500">تعرض واحدة تحت الأخرى قبل استمارة الطلب، مثل صفحة 60 حزب.</p>
           <ImagesInput tall value={p.contentImages} onChange={(v) => set("contentImages", v)} />
         </Card>
         <Card className="p-4 space-y-3">
@@ -96,7 +96,7 @@ export function ProductForm({ id }: { id?: number }) {
             <h3 className="font-extrabold text-sm">العروض (حسب الكمية)</h3>
             <Button type="button" size="sm" variant="secondary" onClick={() => set("offers", [...p.offers, { qty: (p.offers.at(-1)?.qty ?? 0) + 1, price: p.price * ((p.offers.at(-1)?.qty ?? 0) + 1), label: "" }])}>+ عرض</Button>
           </div>
-          <p className="text-xs text-stone-500">مثال: 1 قطعة بـ 3900، قطعتان بـ 7000. إذا اختار الزبون كمية بدون عرض، يحسب السعر العادي × الكمية.</p>
+          <p className="text-xs text-slate-500">مثال: 1 قطعة بـ 3900، قطعتان بـ 7000. إذا اختار الزبون كمية بدون عرض، يحسب السعر العادي × الكمية.</p>
           {p.offers.map((o, i) => (
             <div key={i} className="grid grid-cols-[80px_1fr_1fr_auto] gap-2 items-end">
               <Label label="الكمية"><Input type="number" min={1} value={o.qty} onChange={(e) => set("offers", p.offers.map((x, j) => (j === i ? { ...x, qty: Number(e.target.value) } : x)))} /></Label>
@@ -131,7 +131,7 @@ export function ProductForm({ id }: { id?: number }) {
             </Select>
           </Label>
           <Label label="الرابط (slug)" hint="يترك فارغا ليُولّد من الاسم"><Input dir="ltr" value={p.slug} onChange={(e) => set("slug", e.target.value)} /></Label>
-          {id && p.slug && <a href={`/products/${p.slug}`} target="_blank" className="text-xs underline text-stone-500">عرض في المتجر ↗</a>}
+          {id && p.slug && <a href={`/products/${p.slug}`} target="_blank" className="text-xs underline text-slate-500">عرض في المتجر ↗</a>}
         </Card>
         <div className="flex gap-2">
           <Button className="flex-1" loading={saving}>حفظ</Button>

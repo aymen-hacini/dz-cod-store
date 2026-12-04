@@ -35,7 +35,7 @@ export function ImagesInput({ value, onChange, max, tall }: { value: string[]; o
     <div>
       <div className="flex flex-wrap gap-2">
         {value.map((src, i) => (
-          <div key={src + i} className={cx("relative group rounded-xl overflow-hidden border border-stone-200 bg-stone-100", tall ? "w-20 h-32" : "size-24")}>
+          <div key={src + i} className={cx("relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-100", tall ? "w-20 h-32" : "size-24")}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={src} alt="" className="size-full object-cover" />
             {i === 0 && !tall && <span className="absolute top-1 right-1 rounded bg-black/70 px-1 text-[10px] text-white">رئيسية</span>}
@@ -50,16 +50,16 @@ export function ImagesInput({ value, onChange, max, tall }: { value: string[]; o
           <button
             type="button"
             onClick={() => ref.current?.click()}
-            className={cx("rounded-xl border-2 border-dashed border-stone-300 text-stone-500 text-xs font-bold grid place-items-center hover:border-stone-500", tall ? "w-20 h-32" : "size-24")}
+            className={cx("rounded-xl border-2 border-dashed border-slate-300 text-slate-500 text-xs font-bold grid place-items-center hover:border-slate-500", tall ? "w-20 h-32" : "size-24")}
           >
-            {busy ? <span className="size-5 rounded-full border-2 border-stone-400 border-t-transparent animate-spin" /> : "+ رفع صور"}
+            {busy ? <span className="size-5 rounded-full border-2 border-slate-400 border-t-transparent animate-spin" /> : "+ رفع صور"}
           </button>
         )}
       </div>
       <input ref={ref} type="file" accept="image/*" multiple={max !== 1} hidden onChange={(e) => onFiles(e.target.files)} />
       <button
         type="button"
-        className="mt-2 text-xs text-stone-500 underline"
+        className="mt-2 text-xs text-slate-500 underline"
         onClick={() => {
           const url = prompt("رابط الصورة");
           if (url) onChange([...value, url.trim()]);

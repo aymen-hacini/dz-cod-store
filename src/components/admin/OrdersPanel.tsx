@@ -179,22 +179,22 @@ export function OrdersPanel() {
           <button
             key={s}
             onClick={() => setStatus(s)}
-            className={cx("rounded-xl border bg-white p-2.5 text-right transition", status === s ? "border-stone-900 ring-1 ring-stone-900" : "border-stone-200 hover:border-stone-400")}
+            className={cx("rounded-xl border bg-white p-2.5 text-right transition", status === s ? "border-brand ring-1 ring-brand bg-brand-soft" : "border-slate-200 hover:border-slate-400")}
           >
-            <div className="text-[11px] text-stone-500 font-semibold truncate">{STATUS_LABELS[s as OrderStatus]}</div>
+            <div className="text-[11px] text-slate-500 font-semibold truncate">{STATUS_LABELS[s as OrderStatus]}</div>
             <div className="text-lg font-extrabold num text-right">{counts?.[s] ?? "–"}</div>
           </button>
         ))}
       </div>
 
       <Card>
-        <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 p-3">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3">
           <div className="flex gap-1 overflow-x-auto no-scrollbar">
             {(["all", "pending", "confirmed", "cancelled", "callback"] as const).map((s) => (
               <button
                 key={s}
                 onClick={() => setStatus(s)}
-                className={cx("rounded-lg px-3 py-1.5 text-sm font-bold whitespace-nowrap", status === s ? "bg-stone-900 text-white" : "text-stone-600 hover:bg-stone-100")}
+                className={cx("rounded-lg px-3 py-1.5 text-sm font-bold whitespace-nowrap", status === s ? "bg-brand text-white" : "text-slate-600 hover:bg-slate-100")}
               >
                 {s === "all" ? "الكل" : STATUS_LABELS[s]}
                 {counts && <span className="ms-1 opacity-60 num">({counts[s]})</span>}
@@ -242,7 +242,7 @@ export function OrdersPanel() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-stone-50 text-stone-500 text-xs">
+            <thead className="bg-slate-50 text-slate-500 text-xs">
               <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-right [&>th]:font-bold [&>th]:whitespace-nowrap">
                 <th className="w-8">
                   <input
@@ -257,21 +257,20 @@ export function OrdersPanel() {
                 <th>رقم الهاتف</th>
                 <th>المنتج</th>
                 <th>الإجمالي</th>
-                <th>الدفع</th>
                 <th>تأكيد</th>
                 <th>توصيل</th>
               </tr>
             </thead>
             <tbody>
               {!data ? (
-                <tr><td colSpan={10}><Spinner /></td></tr>
+                <tr><td colSpan={9}><Spinner /></td></tr>
               ) : rows.length === 0 ? (
-                <tr><td colSpan={10}><Empty>لا توجد نتائج</Empty></td></tr>
+                <tr><td colSpan={9}><Empty>لا توجد نتائج</Empty></td></tr>
               ) : (
                 rows.map((r) => (
                   <tr
                     key={r.id}
-                    className={cx("border-t border-stone-100 hover:bg-stone-50 cursor-pointer [&>td]:px-3 [&>td]:py-2.5 align-top", selected.has(r.id) && "bg-amber-50/60")}
+                    className={cx("border-t border-slate-100 hover:bg-slate-50 cursor-pointer [&>td]:px-3 [&>td]:py-2.5 align-top", selected.has(r.id) && "bg-amber-50/60")}
                     onClick={() => setOpenId(r.id)}
                   >
                     <td onClick={(e) => e.stopPropagation()}>
@@ -287,10 +286,10 @@ export function OrdersPanel() {
                       />
                     </td>
                     <td className="font-bold num text-right">#{r.id}</td>
-                    <td className="text-xs text-stone-500 whitespace-nowrap">{formatDate(r.createdAt)}</td>
+                    <td className="text-xs text-slate-500 whitespace-nowrap">{formatDate(r.createdAt)}</td>
                     <td>
                       <div className="font-bold whitespace-nowrap">{r.customerName}</div>
-                      <div className="text-xs text-stone-500 whitespace-nowrap">
+                      <div className="text-xs text-slate-500 whitespace-nowrap">
                         {r.wilayaCode} - {r.wilayaName}
                         {r.communeName ? ` / ${r.communeName}` : ""} · {r.deliveryType === "desk" ? "مكتب" : "منزل"}
                       </div>
@@ -304,7 +303,6 @@ export function OrdersPanel() {
                     </td>
                     <td className="max-w-40 truncate text-xs">{r.products}</td>
                     <td className="font-bold whitespace-nowrap">{dzd(r.total)}</td>
-                    <td className="text-xs text-stone-500 whitespace-nowrap">عند الاستلام</td>
                     <td onClick={(e) => e.stopPropagation()}>
                       <StatusMenu s={r.status} onPick={(s) => setRowStatus(r.id, s)} />
                     </td>
@@ -312,12 +310,12 @@ export function OrdersPanel() {
                       {r.carrier ? (
                         <div className="text-xs">
                           <div className="font-bold">{CARRIERS.find((c) => c.id === r.carrier)?.name ?? r.carrier}</div>
-                          {r.trackingNumber && <div className="num text-stone-500">{r.trackingNumber}</div>}
+                          {r.trackingNumber && <div className="num text-slate-500">{r.trackingNumber}</div>}
                         </div>
                       ) : r.status === "confirmed" ? (
                         <Button size="sm" onClick={() => setShipFor([r.id])}>إرسال</Button>
                       ) : (
-                        <span className="text-xs text-stone-400" title="يجب تأكيد الطلب أولا">— بانتظار التأكيد</span>
+                        <span className="text-xs text-slate-400" title="يجب تأكيد الطلب أولا">— بانتظار التأكيد</span>
                       )}
                     </td>
                   </tr>
@@ -327,7 +325,7 @@ export function OrdersPanel() {
           </table>
         </div>
 
-        <div className="flex items-center justify-between border-t border-stone-200 px-3 py-2 text-xs text-stone-500">
+        <div className="flex items-center justify-between border-t border-slate-200 px-3 py-2 text-xs text-slate-500">
           <span>{selected.size} من {data?.total ?? 0} صف (صفوف) محددة.</span>
           <div className="flex items-center gap-2">
             <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>السابق</Button>
@@ -367,12 +365,12 @@ export function StatusMenu({ s, onPick }: { s: OrderStatus; onPick: (s: OrderSta
     <div className="relative inline-block">
       <button onClick={() => options.length && setOpen(!open)} className="flex items-center gap-1">
         <StatusBadge s={s} />
-        {options.length > 0 && <span className="text-[10px] text-stone-400">▾</span>}
+        {options.length > 0 && <span className="text-[10px] text-slate-400">▾</span>}
       </button>
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute z-20 mt-1 start-0 w-40 rounded-xl border border-stone-200 bg-white p-1 shadow-xl">
+          <div className="absolute z-20 mt-1 start-0 w-40 rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
             {options.map((o) => (
               <button
                 key={o}
@@ -380,7 +378,7 @@ export function StatusMenu({ s, onPick }: { s: OrderStatus; onPick: (s: OrderSta
                   setOpen(false);
                   onPick(o);
                 }}
-                className="block w-full rounded-lg px-2 py-1.5 text-right text-sm hover:bg-stone-100"
+                className="block w-full rounded-lg px-2 py-1.5 text-right text-sm hover:bg-slate-100"
               >
                 {STATUS_LABELS[o]}
               </button>
@@ -402,7 +400,7 @@ function ShipModal({ ids, onClose, onDone }: { ids: number[] | null; onClose: ()
   return (
     <Modal open title={single ? `إرسال الطلب #${ids[0]} لشركة الشحن` : `إرسال ${ids.length} طلبات لشركة الشحن`} onClose={onClose}>
       <div className="space-y-3">
-        <p className="text-xs text-stone-500">الطلبات المؤكدة فقط يمكن إرسالها. الربط التلقائي مع شركات الشحن يأتي في المرحلة 2؛ حاليا يتم تسجيل الشركة ورقم التتبع يدويا.</p>
+        <p className="text-xs text-slate-500">الطلبات المؤكدة فقط يمكن إرسالها. الربط التلقائي مع شركات الشحن يأتي في المرحلة 2؛ حاليا يتم تسجيل الشركة ورقم التتبع يدويا.</p>
         <Select value={carrier} onChange={(e) => setCarrier(e.target.value)}>
           {CARRIERS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </Select>

@@ -13,11 +13,11 @@ export function Button({
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "danger" | "ghost" | "success"; size?: "sm" | "md"; loading?: boolean }) {
   const v = {
-    primary: "bg-stone-900 text-white hover:bg-stone-800",
-    secondary: "bg-white border border-stone-300 text-stone-800 hover:bg-stone-50",
+    primary: "bg-brand text-white hover:bg-brand-deep",
+    secondary: "bg-white border border-slate-300 text-slate-800 hover:bg-slate-50",
     danger: "bg-red-600 text-white hover:bg-red-700",
     success: "bg-emerald-600 text-white hover:bg-emerald-700",
-    ghost: "text-stone-700 hover:bg-stone-100",
+    ghost: "text-slate-700 hover:bg-slate-100",
   }[variant];
   const s = size === "sm" ? "h-8 px-3 text-xs" : "h-10 px-4 text-sm";
   return (
@@ -33,7 +33,7 @@ export function Button({
 }
 
 export const inputCls =
-  "w-full h-10 rounded-lg border border-stone-300 bg-white px-3 text-sm outline-none focus:border-stone-900 focus:ring-2 focus:ring-stone-900/10 disabled:bg-stone-50";
+  "w-full h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 disabled:bg-slate-50";
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputCls, props.className)} />;
@@ -48,9 +48,9 @@ export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement
 export function Label({ label, hint, children, className }: { label: string; hint?: string; children: React.ReactNode; className?: string }) {
   return (
     <label className={cx("block", className)}>
-      <span className="mb-1 block text-xs font-bold text-stone-600">{label}</span>
+      <span className="mb-1 block text-xs font-bold text-slate-600">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-[11px] text-stone-400">{hint}</span>}
+      {hint && <span className="mt-1 block text-[11px] text-slate-400">{hint}</span>}
     </label>
   );
 }
@@ -58,7 +58,7 @@ export function Label({ label, hint, children, className }: { label: string; hin
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label?: string }) {
   return (
     <button type="button" onClick={() => onChange(!checked)} className="inline-flex items-center gap-2 text-sm">
-      <span className={cx("relative h-5 w-9 rounded-full transition", checked ? "bg-emerald-500" : "bg-stone-300")}>
+      <span className={cx("relative h-5 w-9 rounded-full transition", checked ? "bg-emerald-500" : "bg-slate-300")}>
         <span className={cx("absolute top-0.5 size-4 rounded-full bg-white shadow transition-all", checked ? "start-[18px]" : "start-0.5")} />
       </span>
       {label}
@@ -67,7 +67,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
 }
 
 export function Card({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cx("rounded-2xl bg-white border border-stone-200", className)}>{children}</div>;
+  return <div className={cx("rounded-2xl bg-white border border-slate-200", className)}>{children}</div>;
 }
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: React.ReactNode }) {
@@ -75,7 +75,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 className="text-xl font-extrabold">{title}</h1>
-        {subtitle && <p className="text-sm text-stone-500">{subtitle}</p>}
+        {subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}
       </div>
       <div className="flex flex-wrap gap-2">{actions}</div>
     </div>
@@ -90,9 +90,9 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
         onMouseDown={(e) => e.stopPropagation()}
         className={cx("w-full max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white shadow-2xl", wide ? "sm:max-w-3xl" : "sm:max-w-md")}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-stone-200 bg-white px-5 py-3">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3">
           <h2 className="font-extrabold">{title}</h2>
-          <button onClick={onClose} className="size-8 rounded-lg hover:bg-stone-100 text-xl leading-none" aria-label="إغلاق">×</button>
+          <button onClick={onClose} className="size-8 rounded-lg hover:bg-slate-100 text-xl leading-none" aria-label="إغلاق">×</button>
         </div>
         <div className="p-5">{children}</div>
       </div>
@@ -116,7 +116,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div className="fixed bottom-4 left-4 z-[60] flex flex-col gap-2">
         {items.map((t) => (
-          <div key={t.id} className={cx("rounded-xl px-4 py-3 text-sm font-bold shadow-lg max-w-sm", t.kind === "ok" ? "bg-stone-900 text-white" : "bg-red-600 text-white")}>
+          <div key={t.id} className={cx("rounded-xl px-4 py-3 text-sm font-bold shadow-lg max-w-sm", t.kind === "ok" ? "bg-brand text-white" : "bg-red-600 text-white")}>
             {t.msg}
           </div>
         ))}
@@ -126,9 +126,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <div className="py-16 text-center text-sm text-stone-400">{children}</div>;
+  return <div className="py-16 text-center text-sm text-slate-400">{children}</div>;
 }
 
 export function Spinner() {
-  return <div className="py-16 grid place-items-center"><span className="size-6 rounded-full border-2 border-stone-300 border-t-stone-900 animate-spin" /></div>;
+  return <div className="py-16 grid place-items-center"><span className="size-6 rounded-full border-2 border-slate-300 border-t-brand animate-spin" /></div>;
 }
