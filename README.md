@@ -28,7 +28,7 @@ npm run dev
 
 1. Create a Postgres database (Supabase or Neon) and copy its connection string.
 2. Import this repo in Vercel and set the env vars from `.env.example`. For image uploads on Vercel, set the `S3_*` vars (Cloudflare R2 or Supabase Storage); without them uploads go to `public/uploads`, which only works on a server with a disk (VPS).
-3. Run `npx drizzle-kit migrate` and `npm run db:seed` once against the production database.
+3. Set the build command to `npm run build:vercel`: it runs migrations and the (idempotent) seed before `next build`. With the Vercel Supabase integration connected, `POSTGRES_URL` is picked up automatically, no `DATABASE_URL` needed.
 
 ## Project layout
 
