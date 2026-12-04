@@ -1,3 +1,4 @@
+import { CARRIERS } from "@/lib/status";
 import Link from "next/link";
 import { getStats } from "@/server/services/stats";
 import { statusCounts } from "@/server/services/orders";
@@ -92,6 +93,43 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               ))}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <div className="grid lg:grid-cols-2 gap-4">
+        <div className="rounded-2xl bg-white border border-slate-200 p-4">
+          <h2 className="font-extrabold mb-3">أداء شركات الشحن</h2>
+          {s.byCarrier.length ? (
+            <table className="w-full text-sm">
+              <thead className="text-xs text-slate-500"><tr><th className="text-right py-1">الشركة</th><th>أرسل</th><th>في الطريق</th><th>موصل</th><th>مسترجع</th><th>نسبة التوصيل</th></tr></thead>
+              <tbody>
+                {s.byCarrier.map((c) => {
+                  const done = c.delivered + c.returned;
+                  return (
+                    <tr key={c.carrier ?? "-"} className="border-t border-slate-100 text-center">
+                      <td className="text-right py-1.5">{CARRIERS.find((x) => x.id === c.carrier)?.name ?? c.carrier}</td>
+                      <td>{c.shipped}</td><td>{c.inTransit}</td><td>{c.delivered}</td><td>{c.returned}</td>
+                      <td className="font-bold">{done ? `${Math.round((c.delivered / done) * 100)}%` : "-"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          ) : (
+            <p className="text-sm text-slate-500">لم يتم إرسال طلبات بعد.</p>
+          )}
+        </div>
+        <div className="rounded-2xl bg-white border border-slate-200 p-4">
+          <h2 className="font-extrabold mb-3">مصادر الطلبات</h2>
+          <table className="w-full text-sm">
+            <thead className="text-xs text-slate-500"><tr><th className="text-right py-1">المصدر</th><th>طلبات</th><th>مؤكد</th><th>موصل</th></tr></thead>
+            <tbody>
+              {s.bySource.map((r) => (
+                <tr key={r.source} className="border-t border-slate-100 text-center"><td className="text-right py-1.5" dir="auto">{r.source}</td><td>{r.orders}</td><td>{r.confirmed}</td><td>{r.delivered}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 text-xs text-slate-400">المصدر يأتي من utm_source في رابط الإعلان، أو من صفحة الهبوط.</p>
         </div>
       </div>
 

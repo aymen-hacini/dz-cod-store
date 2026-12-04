@@ -154,6 +154,9 @@ export const orders = pgTable(
     stockReserved: boolean("stock_reserved").notNull().default(false),
     carrier: text("carrier"),
     trackingNumber: text("tracking_number"),
+    /** Raw status text last reported by the shipping company */
+    carrierStatus: text("carrier_status"),
+    carrierSyncedAt: timestamp("carrier_synced_at", { withTimezone: true }),
     note: text("note"), // admin note
     customerNote: text("customer_note"),
     source: text("source"), // e.g. landing page slug, utm_source

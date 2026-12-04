@@ -3,6 +3,7 @@ import { Footer } from "@/components/store/Footer";
 import { getSettings } from "@/server/services/settings";
 import { listPublicCategories } from "@/server/services/catalog";
 import { brandStyle } from "@/lib/storefront";
+import { StorePixels } from "@/components/store/StorePixels";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       <Header settings={settings} categories={categories} />
       <main className="flex-1">{children}</main>
       <Footer settings={settings} />
+      <StorePixels />
     </div>
   );
 }

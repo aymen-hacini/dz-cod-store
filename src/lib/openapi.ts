@@ -340,6 +340,31 @@ export function openapiSpec(baseUrl: string) {
         get: { tags: ["Admin: Settings"], ...admin, summary: "Store settings", responses: { "200": json(ref("Settings")) } },
         patch: { tags: ["Admin: Settings"], ...admin, summary: "Update store settings (partial)", requestBody: body(ref("Settings")), responses: { "200": json(ref("Settings")) } },
       },
+      "/admin/integrations": {
+        get: { tags: ["Admin: Integrations"], ...admin, summary: "Shipping companies, pixels, Google Sheets and Telegram settings", description: "Secrets (API tokens, bot token) are returned masked.", responses: { "200": json({}) } },
+        patch: {
+          tags: ["Admin: Integrations"], ...admin, summary: "Update integrations (partial, deep-merged)",
+          description: 'Example: {"carriers":{"dhd":{"enabled":true,"token":"..."}}} or {"pixels":{"metaPixelId":"123"}}. Masked values sent back are ignored.',
+          requestBody: body({ type: "object" }), responses: { "200": json({}) },
+        },
+      },
+      "/admin/integrations/test": {
+        post: { tags: ["Admin: Integrations"], ...admin, summary: "Test saved credentials", requestBody: body({ type: "object", properties: { target: { type: "string", enum: ["dhd", "zr_express", "yalidine", "telegram", "sheets"] } }, required: ["target"] }), responses: { "200": json({ type: "object", properties: { ok: { type: "boolean" } } }) } },
+      },
+      "/admin/integrations/telegram": {
+        get: { tags: ["Admin: Integrations"], ...admin, summary: "Connected Telegram bot", responses: { "200": json({}) } },
+        post: { tags: ["Admin: Integrations"], ...admin, summary: "Detect and save the chat ID from the last message sent to the bot", responses: { "200": json({}) } },
+      },
+      "/admin/integrations/sheets-script": {
+        get: { tags: ["Admin: Integrations"], ...admin, summary: "Google Apps Script to paste into the target spreadsheet", responses: { "200": json({}) } },
+      },
+      "/admin/shipments/sync": {
+        post: {
+          tags: ["Admin: Orders"], ...admin, summary: "Sync shipment statuses now",
+          description: "Reads the latest status of every shipped/in-transit order from the connected shipping companies and moves orders to in_transit, delivered, returned or failed. Also runs automatically (Vercel Cron daily, and at most every 15 minutes while the orders list is used).",
+          responses: { "200": json({ type: "object", properties: { checked: { type: "integer" }, updated: { type: "integer" }, errors: { type: "array", items: { type: "string" } } } }) },
+        },
+      },
     },
   };
 }

@@ -28,9 +28,35 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
   return data as T;
 }
 
+/**
+ * Shrink big photos in the browser before upload (max 2000px, WebP) so they stay
+ * fast on mobile and under the server's 4.5 MB request limit.
+ */
+async function shrink(file: File): Promise<File> {
+  if (!file.type.startsWith("image/") || file.type === "image/gif" || file.size < 600_000) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", 0.85));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.\w+$/, "") + ".webp", { type: "image/webp" });
+  } catch {
+    return file;
+  }
+}
+
+/** Upload one file per request so several large photos never exceed the request size limit. */
 export async function uploadFiles(files: FileList | File[]): Promise<string[]> {
-  const fd = new FormData();
-  Array.from(files).forEach((f) => fd.append("file", f));
-  const res = await api<{ items: { url: string }[] }>("/admin/uploads", { method: "POST", body: fd });
-  return res.items.map((i) => i.url);
+  const urls: string[] = [];
+  for (const f of Array.from(files)) {
+    const fd = new FormData();
+    fd.append("file", await shrink(f));
+    const res = await api<{ items: { url: string }[] }>("/admin/uploads", { method: "POST", body: fd });
+    urls.push(...res.items.map((i) => i.url));
+  }
+  return urls;
 }

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Gallery } from "@/components/store/Gallery";
 import { OrderForm } from "@/components/store/OrderForm";
+import { TrackView } from "@/components/store/TrackView";
 import { StickyOrderBar } from "@/components/store/StickyOrderBar";
 import { TrustBadges } from "@/components/store/Footer";
 import { getProductBySlug } from "@/server/services/catalog";
@@ -65,6 +66,7 @@ export default async function ProductPage({ params }: Props) {
       )}
 
       <div className="mx-auto max-w-xl px-4 mt-8 lg:hidden">
+        <TrackView id={p.id} name={p.name} price={p.price} />
         <OrderForm product={p} wilayas={wilayas} askCommune={settings.askCommune} allowDesk={settings.allowDesk} />
       </div>
       <div className="lg:hidden"><StickyOrderBar /></div>

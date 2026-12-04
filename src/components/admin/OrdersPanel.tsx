@@ -21,6 +21,7 @@ export type OrderRow = {
   status: OrderStatus;
   carrier: string | null;
   trackingNumber: string | null;
+  carrierStatus?: string | null;
   note: string | null;
   callAttempts: number;
   products: string | null;
@@ -312,6 +313,7 @@ export function OrdersPanel() {
                         <div className="text-xs">
                           <div className="font-bold">{CARRIERS.find((c) => c.id === r.carrier)?.name ?? r.carrier}</div>
                           {r.trackingNumber && <div className="num text-slate-500">{r.trackingNumber}</div>}
+                          {r.carrierStatus && <div className="max-w-36 truncate text-[11px] text-brand" title={r.carrierStatus}>{r.carrierStatus}</div>}
                         </div>
                       ) : r.status === "confirmed" ? (
                         <Button size="sm" onClick={() => setShipFor([r.id])}>إرسال</Button>
@@ -420,18 +422,35 @@ export function StatusMenu({ s, onPick }: { s: OrderStatus; onPick: (s: OrderSta
 
 function ShipModal({ ids, onClose, onDone }: { ids: number[] | null; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
-  const [carrier, setCarrier] = useState<string>("yalidine");
+  const [carrier, setCarrier] = useState<string>("");
   const [tracking, setTracking] = useState("");
   const [busy, setBusy] = useState(false);
+  const [connected, setConnected] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (!ids || connected) return;
+    api<{ carriers: Record<string, { enabled: boolean }> }>("/admin/integrations")
+      .then((r) => {
+        const on = Object.entries(r.carriers).filter(([, v]) => v.enabled).map(([k]) => k);
+        setConnected(on);
+        setCarrier((c) => c || on[0] || "yalidine");
+      })
+      .catch(() => setConnected([]));
+  }, [ids, connected]);
   if (!ids) return null;
+  const viaApi = !!connected?.includes(carrier) && !tracking;
   const single = ids.length === 1;
   return (
     <Modal open title={single ? `إرسال الطلب #${ids[0]} لشركة الشحن` : `إرسال ${ids.length} طلبات لشركة الشحن`} onClose={onClose}>
       <div className="space-y-3">
-        <p className="text-xs text-slate-500">الطلبات المؤكدة فقط يمكن إرسالها. الربط التلقائي مع شركات الشحن يأتي في المرحلة 2؛ حاليا يتم تسجيل الشركة ورقم التتبع يدويا.</p>
+        <p className="text-xs text-slate-500">الطلبات المؤكدة فقط يمكن إرسالها.</p>
         <Select value={carrier} onChange={(e) => setCarrier(e.target.value)}>
-          {CARRIERS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {CARRIERS.map((c) => <option key={c.id} value={c.id}>{c.name}{connected?.includes(c.id) ? " ✓ مربوطة" : ""}</option>)}
         </Select>
+        <p className={cx("rounded-lg px-3 py-2 text-xs", viaApi ? "bg-emerald-50 text-emerald-800" : "bg-slate-50 text-slate-600")}>
+          {viaApi
+            ? "سيتم إنشاء الطرد مباشرة في حساب شركة الشحن وحفظ رقم التتبع، ثم تتبعه تلقائيا حتى التسليم."
+            : "هذه الشركة غير مربوطة: سيتم تسجيل الإرسال فقط. اربطها من صفحة «شركات الشحن» لإنشاء الطرود تلقائيا."}
+        </p>
         {single && <Input placeholder="رقم التتبع (اختياري)" value={tracking} onChange={(e) => setTracking(e.target.value)} dir="ltr" />}
         <Button
           className="w-full"
@@ -443,8 +462,9 @@ function ShipModal({ ids, onClose, onDone }: { ids: number[] | null; onClose: ()
                 await api(`/admin/orders/${ids[0]}/ship`, { method: "POST", json: { carrier, trackingNumber: tracking || undefined } });
                 toast("تم الإرسال");
               } else {
-                const r = await api<{ ok: number; failed: number }>("/admin/orders/bulk", { method: "POST", json: { action: "ship", ids, carrier } });
-                toast(`تم إرسال ${r.ok}${r.failed ? `، فشل ${r.failed}` : ""}`, r.failed ? "err" : "ok");
+                const r = await api<{ ok: number; failed: number; results: { id: number; ok: boolean; error?: string }[] }>("/admin/orders/bulk", { method: "POST", json: { action: "ship", ids, carrier } });
+                const firstErr = r.results.find((x) => !x.ok);
+                toast(`تم إرسال ${r.ok}${r.failed ? `، فشل ${r.failed} (#${firstErr?.id}: ${firstErr?.error})` : ""}`, r.failed ? "err" : "ok");
               }
               setTracking("");
               onDone();

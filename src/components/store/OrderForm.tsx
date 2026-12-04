@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { dzd, normalizePhone, PHONE_RE } from "@/lib/format";
 import { BagIcon } from "./StickyOrderBar";
+import { track } from "@/lib/track";
 
 type Offer = { qty: number; price: number; label?: string };
 export type FormProduct = {
@@ -123,11 +124,16 @@ export function OrderForm({
 
   // Abandoned cart: save the partly filled form once the phone looks valid.
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startedRef = useRef(false);
   useEffect(() => {
     const p = normalizePhone(phone);
     if (!draftToken || !PHONE_RE.test(p)) return;
     if (draftTimer.current) clearTimeout(draftTimer.current);
     draftTimer.current = setTimeout(() => {
+      if (!startedRef.current) {
+        startedRef.current = true;
+        track("InitiateCheckout", { content_ids: [String(product.id)], content_name: product.name, num_items: qty });
+      }
       fetch("/api/v1/checkout/drafts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -185,6 +191,9 @@ export function OrderForm({
         return;
       }
       localStorage.removeItem("checkout_draft_token");
+      if (!data.duplicate) {
+        track("Purchase", { value: data.total, content_ids: [String(product.id)], content_name: product.name, num_items: qty, order_id: String(data.orderId) });
+      }
       sessionStorage.setItem(
         "last_order",
         JSON.stringify({ id: data.orderId, total: data.total, product: product.name, qty, productId: product.id }),

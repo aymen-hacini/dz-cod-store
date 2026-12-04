@@ -14,9 +14,10 @@ const NAV: { href: string; label: string; icon: string; soon?: boolean }[] = [
   { href: "/admin/landing-pages", label: "صفحات الهبوط", icon: "▭" },
   { href: "/admin/banners", label: "البانرات", icon: "▬" },
   { href: "/admin/shipping", label: "أسعار التوصيل", icon: "⇄" },
-  { href: "/admin/carriers", label: "شركات الشحن", icon: "⛟", soon: true },
-  { href: "/admin/pixels", label: "بكسل ميتا وتيك توك", icon: "◎", soon: true },
-  { href: "/admin/sheets", label: "Google Sheets", icon: "▥", soon: true },
+  { href: "/admin/carriers", label: "شركات الشحن", icon: "⛟" },
+  { href: "/admin/pixels", label: "البكسل والتحليلات", icon: "◎" },
+  { href: "/admin/sheets", label: "Google Sheets", icon: "▥" },
+  { href: "/admin/telegram", label: "إشعارات تيليغرام", icon: "✈" },
   { href: "/admin/settings", label: "الإعدادات و API", icon: "⚙" },
 ];
 

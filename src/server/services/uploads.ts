@@ -12,7 +12,34 @@ const TYPES: Record<string, string> = {
   "image/avif": "avif",
 };
 
-/** Save an uploaded image to S3-compatible storage if configured, else to public/uploads. */
+const BUCKET = process.env.SUPABASE_STORAGE_BUCKET || "store-images";
+let bucketReady = false;
+
+/** Upload to Supabase Storage (set up by the Vercel ↔ Supabase integration). Creates a public bucket on first use. */
+async function supabaseUpload(key: string, bytes: Buffer, type: string) {
+  const base = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)!.replace(/\/$/, "");
+  const secret = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY)!;
+  const auth = { Authorization: `Bearer ${secret}`, apikey: secret };
+  if (!bucketReady) {
+    const res = await fetch(`${base}/storage/v1/bucket`, {
+      method: "POST",
+      headers: { ...auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ id: BUCKET, name: BUCKET, public: true, file_size_limit: MAX_BYTES, allowed_mime_types: Object.keys(TYPES) }),
+    });
+    // 400/409 = already exists
+    if (!res.ok && res.status !== 400 && res.status !== 409) throw new Error(`Supabase Storage: ${res.status} ${await res.text()}`);
+    bucketReady = true;
+  }
+  const res = await fetch(`${base}/storage/v1/object/${BUCKET}/${key}`, {
+    method: "POST",
+    headers: { ...auth, "Content-Type": type, "Cache-Control": "31536000", "x-upsert": "false" },
+    body: new Uint8Array(bytes),
+  });
+  if (!res.ok) throw new Error(`Supabase Storage: ${res.status} ${await res.text()}`);
+  return `${base}/storage/v1/object/public/${BUCKET}/${key}`;
+}
+
+/** Save an uploaded image: Supabase Storage, else S3-compatible storage, else public/uploads (local dev). */
 export async function saveUpload(file: File): Promise<{ url: string }> {
   const ext = TYPES[file.type];
   if (!ext) throw badRequest("نوع الملف غير مدعوم (jpg, png, webp, gif, avif)");
@@ -20,6 +47,10 @@ export async function saveUpload(file: File): Promise<{ url: string }> {
   const now = new Date();
   const key = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}/${randomBytes(8).toString("hex")}.${ext}`;
   const bytes = Buffer.from(await file.arrayBuffer());
+
+  if ((process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL) && (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY)) {
+    return { url: await supabaseUpload(key, bytes, file.type) };
+  }
 
   if (process.env.S3_BUCKET && process.env.S3_ENDPOINT) {
     const { S3Client, PutObjectCommand } = await import("@aws-sdk/client-s3");

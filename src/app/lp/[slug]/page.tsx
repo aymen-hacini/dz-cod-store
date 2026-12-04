@@ -5,6 +5,8 @@ import { TrustBadges } from "@/components/store/Footer";
 import { getLandingBySlug } from "@/server/services/catalog";
 import { getSettings } from "@/server/services/settings";
 import { brandStyle, formWilayas } from "@/lib/storefront";
+import { StorePixels } from "@/components/store/StorePixels";
+import { TrackView } from "@/components/store/TrackView";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +33,8 @@ export default async function LandingPage({ params }: Props) {
         ))}
         <div className="px-3 pt-6 space-y-5">
           <TrustBadges />
+          <TrackView id={lp.product.id} name={lp.product.name} price={lp.product.price} />
+          <StorePixels />
           <OrderForm product={lp.product} wilayas={wilayas} landingPageId={lp.id} askCommune={settings.askCommune} allowDesk={settings.allowDesk} />
           {settings.phone && (
             <a href={`tel:${settings.phone}`} className="block text-center text-sm text-slate-600">

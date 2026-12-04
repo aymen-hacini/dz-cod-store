@@ -62,6 +62,32 @@ export async function getStats(from?: Date, to?: Date) {
     .orderBy(sql`3 desc`)
     .limit(10);
 
+  const byCarrier = await db
+    .select({
+      carrier: t.orders.carrier,
+      shipped: sql<number>`count(*)::int`,
+      inTransit: sql<number>`count(*) filter (where ${t.orders.status} in ('shipped','in_transit'))::int`,
+      delivered: sql<number>`count(*) filter (where ${t.orders.status} = 'delivered')::int`,
+      returned: sql<number>`count(*) filter (where ${t.orders.status} in ('returned','failed'))::int`,
+    })
+    .from(t.orders)
+    .where(and(range, sql`${t.orders.carrier} is not null`))
+    .groupBy(t.orders.carrier)
+    .orderBy(sql`2 desc`);
+
+  const bySource = await db
+    .select({
+      source: sql<string>`coalesce(nullif(${t.orders.source}, ''), 'مباشر')`,
+      orders: sql<number>`count(*)::int`,
+      confirmed: sql<number>`count(*) filter (where ${t.orders.confirmedAt} is not null)::int`,
+      delivered: sql<number>`count(*) filter (where ${t.orders.status} = 'delivered')::int`,
+    })
+    .from(t.orders)
+    .where(range)
+    .groupBy(sql`1`)
+    .orderBy(sql`2 desc`)
+    .limit(10);
+
   const [abandoned] = await db
     .select({
       total: sql<number>`count(*)::int`,
@@ -82,6 +108,8 @@ export async function getStats(from?: Date, to?: Date) {
     daily,
     topProducts,
     topWilayas,
+    byCarrier,
+    bySource,
     abandoned,
   };
 }

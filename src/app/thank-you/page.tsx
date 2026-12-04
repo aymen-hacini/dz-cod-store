@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getSettings } from "@/server/services/settings";
 import { brandStyle } from "@/lib/storefront";
 import { ThankYouDetails } from "./details";
+import { StorePixels } from "@/components/store/StorePixels";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "شكرا لطلبك", robots: { index: false } };
@@ -20,6 +21,7 @@ export default async function ThankYou() {
             لأي استفسار: <a className="num font-bold" href={`tel:${s.phone}`}>{s.phone}</a>
           </p>
         )}
+        <StorePixels />
         <Link href="/" className="mt-6 inline-block rounded-2xl bg-brand px-6 py-3 font-bold text-white hover:bg-brand-deep">مواصلة التسوق</Link>
       </div>
     </div>

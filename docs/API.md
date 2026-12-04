@@ -151,3 +151,22 @@ While the visitor fills the form, call `/checkout/drafts` with a random `token` 
 ## Versioning
 
 Everything lives under `/api/v1`. Breaking changes will go to `/api/v2` while `v1` keeps working, so the mobile app and other projects never break on a deploy.
+
+## Integrations (phase 2)
+
+All admin-only (Bearer token or `sk_` API key).
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET / PATCH | `/api/v1/admin/integrations` | Shipping companies (DHD/ECOTRACK, ZR Express/Procolis, Yalidine), pixels (Meta, TikTok, GA4), Google Sheets and Telegram settings. Secrets are returned masked; PATCH is a deep merge and ignores masked values. |
+| POST | `/api/v1/admin/integrations/test` | `{"target":"dhd"\|"zr_express"\|"yalidine"\|"telegram"\|"sheets"}` checks the saved credentials. |
+| GET / POST | `/api/v1/admin/integrations/telegram` | GET returns the connected bot; POST detects the chat ID from the last message sent to the bot and enables notifications. |
+| GET | `/api/v1/admin/integrations/sheets-script` | Apps Script to paste in the spreadsheet (Extensions → Apps Script → deploy as Web app, access: Anyone). |
+| POST | `/api/v1/admin/shipments/sync` | Pull the latest statuses from the shipping companies now. |
+| GET | `/api/v1/cron/sync-shipments` | Same, for Vercel Cron (`Authorization: Bearer $CRON_SECRET`). |
+
+**Shipping:** `POST /admin/orders/{id}/ship` with `{"carrier":"dhd"}` (or `zr_express`, `yalidine`) and no `trackingNumber` creates the parcel through the company's API when it is connected, and saves the tracking number. Passing a `trackingNumber` records it manually.
+
+**Tracking:** shipped orders are checked daily by cron and at most every 15 minutes while the orders list is open. Raw carrier wording is stored in `carrierStatus`; orders move to `in_transit`, `delivered`, `returned` or `failed`.
+
+**Notifications:** every new order is sent to Telegram and appended to Google Sheets (status changes update the same row).

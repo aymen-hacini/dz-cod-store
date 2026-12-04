@@ -3,9 +3,11 @@ import { z } from "zod";
 import { db, t } from "@/db";
 import type { Offer } from "@/db/schema";
 import { normalizePhone, PHONE_RE } from "@/lib/format";
-import { ORDER_STATUSES, STATUS_LABELS, STOCK_HOLDING, TRANSITIONS, type OrderStatus } from "@/lib/status";
+import { CARRIERS, ORDER_STATUSES, STATUS_LABELS, STOCK_HOLDING, TRANSITIONS, type OrderStatus } from "@/lib/status";
 import { ApiError, badRequest, conflict, notFound } from "../errors";
 import { shippingPrice } from "./locations";
+import { createParcel, INTEGRATED, isEnabled, trackParcels, type TrackResult } from "./carriers";
+import { getIntegrations, updateIntegrations } from "./integrations";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -300,6 +302,7 @@ const listCols = {
   status: t.orders.status,
   carrier: t.orders.carrier,
   trackingNumber: t.orders.trackingNumber,
+  carrierStatus: t.orders.carrierStatus,
   note: t.orders.note,
   callAttempts: t.orders.callAttempts,
   source: t.orders.source,
@@ -534,21 +537,130 @@ export const shipInput = z.object({
   trackingNumber: z.string().max(100).optional(),
 });
 
-/** Send to a shipping company. Only confirmed orders can be shipped. */
+/**
+ * Send to a shipping company. Only confirmed orders can be shipped.
+ * When the company is connected (Admin → Shipping companies) and no tracking number
+ * is given, the parcel is created through its API and the tracking number saved.
+ */
 export async function shipOrder(id: number, input: z.infer<typeof shipInput>, adminId: number) {
-  return db.transaction(async (tx) => {
-    const [o] = await tx.select({ status: t.orders.status }).from(t.orders).where(eq(t.orders.id, id));
-    if (!o) throw notFound("الطلب");
-    if (o.status !== "confirmed") {
-      throw new ApiError(409, "not_confirmed", `الطلب #${id} غير مؤكد، لا يمكن إرساله لشركة الشحن`);
+  const [o] = await db
+    .select({
+      status: t.orders.status,
+      customerName: t.orders.customerName,
+      phone: t.orders.phone,
+      wilayaCode: t.orders.wilayaCode,
+      address: t.orders.address,
+      deliveryType: t.orders.deliveryType,
+      total: t.orders.total,
+      shippingCost: t.orders.shippingCost,
+      customerNote: t.orders.customerNote,
+      wilayaNameFr: t.wilayas.nameFr,
+      communeNameFr: t.communes.nameFr,
+    })
+    .from(t.orders)
+    .innerJoin(t.wilayas, eq(t.wilayas.code, t.orders.wilayaCode))
+    .leftJoin(t.communes, eq(t.communes.id, t.orders.communeId))
+    .where(eq(t.orders.id, id));
+  if (!o) throw notFound("الطلب");
+  if (o.status !== "confirmed") {
+    throw new ApiError(409, "not_confirmed", `الطلب #${id} غير مؤكد، لا يمكن إرساله لشركة الشحن`);
+  }
+
+  let trackingNumber = input.trackingNumber?.trim() || undefined;
+  let viaApi = false;
+  if (!trackingNumber) {
+    const cfg = await getIntegrations();
+    if (isEnabled(cfg, input.carrier)) {
+      const items = await db.select({ name: t.orderItems.productName, qty: t.orderItems.quantity }).from(t.orderItems).where(eq(t.orderItems.orderId, id));
+      const [from] = await db.select({ nameFr: t.wilayas.nameFr }).from(t.wilayas).where(eq(t.wilayas.code, cfg.carriers.yalidine.fromWilaya));
+      trackingNumber = await createParcel(
+        cfg,
+        input.carrier,
+        {
+          orderId: id,
+          customerName: o.customerName,
+          phone: o.phone,
+          wilayaCode: o.wilayaCode,
+          wilayaNameFr: o.wilayaNameFr,
+          communeNameFr: o.communeNameFr ?? o.wilayaNameFr,
+          address: o.address,
+          deliveryType: o.deliveryType,
+          total: o.total,
+          freeShipping: o.shippingCost === 0,
+          products: items.map((i) => `${i.name} x${i.qty}`).join(" + ").slice(0, 250),
+          quantity: items.reduce((n, i) => n + i.qty, 0),
+          note: o.customerNote,
+        },
+        from?.nameFr ?? "Alger",
+      );
+      viaApi = true;
     }
-    return transition(tx, id, "shipped", {
+  }
+
+  const label = CARRIERS.find((c) => c.id === input.carrier)?.name ?? input.carrier;
+  return db.transaction(async (tx) => {
+    const row = await transition(tx, id, "shipped", {
       adminId,
       force: true,
-      note: `أرسل إلى ${input.carrier}${input.trackingNumber ? ` (${input.trackingNumber})` : ""}`,
-      extra: { carrier: input.carrier, trackingNumber: input.trackingNumber ?? null, shippedAt: new Date() },
+      note: `أرسل إلى ${label}${trackingNumber ? ` (${trackingNumber})` : ""}${viaApi ? " عبر API" : ""}`,
+      extra: { carrier: input.carrier, trackingNumber: trackingNumber ?? null, shippedAt: new Date(), carrierStatus: null, carrierSyncedAt: null },
     });
+    if (row.status !== "shipped") throw new ApiError(409, "not_confirmed", `الطلب #${id} غير مؤكد، لا يمكن إرساله لشركة الشحن`);
+    return row;
   });
+}
+
+// ---------- shipment tracking ----------
+const TRACKED: OrderStatus[] = ["shipped", "in_transit"];
+const STATE_TO_STATUS: Record<string, OrderStatus | null> = { in_transit: "in_transit", delivered: "delivered", returned: "returned", failed: "failed", pending: null };
+
+/**
+ * Ask each connected shipping company for the latest status of every shipped order
+ * and move orders forward (in transit, delivered, returned, failed).
+ */
+export async function syncShipments(opts: { onlyIfOlderThanMin?: number } = {}) {
+  const cfg = await getIntegrations();
+  if (opts.onlyIfOlderThanMin && cfg.lastTrackingSync && Date.now() - Date.parse(cfg.lastTrackingSync) < opts.onlyIfOlderThanMin * 60_000) {
+    return { skipped: true, checked: 0, updated: 0, errors: [] as string[] };
+  }
+  await updateIntegrations({ lastTrackingSync: new Date().toISOString() });
+
+  const rows = await db
+    .select({ id: t.orders.id, status: t.orders.status, carrier: t.orders.carrier, trackingNumber: t.orders.trackingNumber, carrierStatus: t.orders.carrierStatus })
+    .from(t.orders)
+    .where(and(inArray(t.orders.status, TRACKED), sql`${t.orders.trackingNumber} is not null`, inArray(t.orders.carrier, INTEGRATED)))
+    .orderBy(t.orders.carrierSyncedAt)
+    .limit(500);
+
+  let updated = 0;
+  const errors: string[] = [];
+  for (const carrier of INTEGRATED) {
+    const mine = rows.filter((r) => r.carrier === carrier);
+    if (!mine.length || !isEnabled(cfg, carrier)) continue;
+    let results: TrackResult[];
+    try {
+      results = await trackParcels(cfg, carrier, mine.map((r) => r.trackingNumber!));
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e));
+      continue;
+    }
+    const byTracking = new Map(results.map((r) => [r.tracking.toUpperCase(), r]));
+    for (const r of mine) {
+      const res = byTracking.get(r.trackingNumber!.toUpperCase());
+      if (!res) continue;
+      const next = STATE_TO_STATUS[res.state];
+      const now = new Date();
+      if (next && next !== r.status && TRANSITIONS[r.status].includes(next)) {
+        await db.transaction((tx) =>
+          transition(tx, r.id, next, { note: `تحديث تلقائي من شركة الشحن: ${res.raw}`, extra: { carrierStatus: res.raw, carrierSyncedAt: now } }),
+        );
+        updated++;
+      } else {
+        await db.update(t.orders).set({ carrierStatus: res.raw, carrierSyncedAt: now }).where(eq(t.orders.id, r.id));
+      }
+    }
+  }
+  return { skipped: false, checked: rows.length, updated, errors };
 }
 
 export const bulkInput = z.discriminatedUnion("action", [
