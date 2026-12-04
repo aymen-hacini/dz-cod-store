@@ -112,12 +112,21 @@ export function OrderDrawer({ id, wilayas, onClose, onChanged, onShip }: { id: n
     }
   }
 
+  // Lock the page behind the drawer so the mouse wheel scrolls the drawer.
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+
   const editable = o ? EDITABLE.includes(o.status) : false;
   const next = o ? TRANSITIONS[o.status] : [];
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onMouseDown={onClose}>
-      <div className="h-full w-full max-w-xl overflow-y-auto bg-white shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="h-dvh w-full max-w-xl overflow-y-auto overscroll-contain bg-white shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3">
           <div className="flex items-center gap-3">
             <h2 className="text-lg font-extrabold num">#{id}</h2>

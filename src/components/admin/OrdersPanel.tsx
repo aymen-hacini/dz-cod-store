@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "./api";
 import { Button, Card, Empty, Input, Modal, PageHeader, Select, Spinner, cx, useToast } from "./ui";
 import { OrderDrawer } from "./OrderDrawer";
@@ -359,33 +360,60 @@ export function OrdersPanel() {
 }
 
 export function StatusMenu({ s, onPick }: { s: OrderStatus; onPick: (s: OrderStatus) => void }) {
-  const [open, setOpen] = useState(false);
+  // The menu is rendered in a portal with fixed positioning so the table's
+  // scroll container can't clip it (it used to open inside a 1-row-high box).
+  const [pos, setPos] = useState<{ top: number; left: number; up: boolean } | null>(null);
   const options = TRANSITIONS[s];
+  const close = useCallback(() => setPos(null), []);
+  useEffect(() => {
+    if (!pos) return;
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [pos, close]);
+
+  function toggle(e: React.MouseEvent<HTMLButtonElement>) {
+    e.stopPropagation();
+    if (!options.length) return;
+    if (pos) return close();
+    const r = e.currentTarget.getBoundingClientRect();
+    const menuH = options.length * 36 + 10;
+    const up = r.bottom + menuH > window.innerHeight - 8 && r.top > menuH;
+    const width = 176;
+    const left = Math.min(Math.max(8, r.right - width), window.innerWidth - width - 8);
+    setPos({ top: up ? r.top - menuH - 4 : r.bottom + 4, left, up });
+  }
+
   return (
-    <div className="relative inline-block">
-      <button onClick={() => options.length && setOpen(!open)} className="flex items-center gap-1">
+    <div className="inline-block">
+      <button onClick={toggle} className="flex items-center gap-1">
         <StatusBadge s={s} />
         {options.length > 0 && <span className="text-[10px] text-slate-400">▾</span>}
       </button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute z-20 mt-1 start-0 w-40 rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
-            {options.map((o) => (
-              <button
-                key={o}
-                onClick={() => {
-                  setOpen(false);
-                  onPick(o);
-                }}
-                className="block w-full rounded-lg px-2 py-1.5 text-right text-sm hover:bg-slate-100"
-              >
-                {STATUS_LABELS[o]}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+      {pos &&
+        createPortal(
+          <>
+            <div className="fixed inset-0 z-[60]" onClick={close} />
+            <div style={{ top: pos.top, left: pos.left }} className="fixed z-[61] w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
+              {options.map((o) => (
+                <button
+                  key={o}
+                  onClick={() => {
+                    close();
+                    onPick(o);
+                  }}
+                  className="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-right text-sm hover:bg-slate-100"
+                >
+                  {STATUS_LABELS[o]}
+                </button>
+              ))}
+            </div>
+          </>,
+          document.body,
+        )}
     </div>
   );
 }
