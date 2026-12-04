@@ -8,19 +8,6 @@ import { databaseUrl } from "../src/db/url";
 async function main() {
   const conn = databaseUrl("migrate");
   const sql = postgres(conn.url, { ssl: conn.ssl, max: 1, prepare: false, fetch_types: false, connect_timeout: 15 });
-  const [st] = await sql`select current_user as u, current_setting('statement_timeout') as st`;
-  console.log("[db-doctor] direct:", JSON.stringify(st));
-  const roleSettings = await sql`select coalesce(r.rolname,'*') as role, coalesce(d.datname,'*') as db, s.setconfig
-    from pg_db_role_setting s left join pg_roles r on r.oid = s.setrole left join pg_database d on d.oid = s.setdatabase`;
-  for (const r of roleSettings) console.log("[db-doctor] role setting:", JSON.stringify(r));
-  try {
-    const pooled = databaseUrl("runtime");
-    const p = postgres(pooled.url, { ssl: pooled.ssl, max: 1, prepare: false, fetch_types: false, connect_timeout: 15 });
-    const [x] = await p`select current_user as u, current_setting('statement_timeout') as st, inet_server_port() as port`;
-    console.log("[db-doctor] pooled:", JSON.stringify(x));
-    const t0 = Date.now(); await p`select count(*) from banners`; console.log("[db-doctor] pooled query ms:", Date.now() - t0);
-    await p.end();
-  } catch (e) { console.log("[db-doctor] pooled check failed:", (e as Error).message); }
   await sql`set statement_timeout = '15s'`;
   const rows = await sql`
     select pid, usename, application_name, state, wait_event_type,
@@ -40,6 +27,24 @@ async function main() {
     console.log(`[db-doctor] terminated ${pid}: ${res.ok}`);
   }
   await sql.end();
+  await storageCheck();
+}
+
+/** Make sure the public image bucket exists in Supabase Storage (uploads create it too). */
+async function storageCheck() {
+  const base = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/$/, "");
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  if (!base || !key) return console.log("[storage] Supabase keys not set, uploads go to local disk");
+  const bucket = process.env.SUPABASE_STORAGE_BUCKET || "store-images";
+  const headers = { Authorization: `Bearer ${key}`, apikey: key, "Content-Type": "application/json" };
+  const get = await fetch(`${base}/storage/v1/bucket/${bucket}`, { headers });
+  if (get.ok) return console.log(`[storage] bucket "${bucket}" ready`);
+  const res = await fetch(`${base}/storage/v1/bucket`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ id: bucket, name: bucket, public: true, file_size_limit: 8 * 1024 * 1024, allowed_mime_types: ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"] }),
+  });
+  console.log(`[storage] create bucket "${bucket}": ${res.status} ${res.ok ? "ok" : await res.text()}`);
 }
 
 main().then(() => process.exit(0)).catch((e) => {
