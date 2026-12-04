@@ -87,32 +87,27 @@ export function OrderForm({
   const [wilayaCode, setWilayaCode] = useState<number | "">("");
   const [communeId, setCommuneId] = useState<number | "">("");
   const [address, setAddress] = useState("");
-  const [delivery, setDelivery] = useState<"home" | "desk">("home");
+  const [deliveryChoice, setDelivery] = useState<"home" | "desk">("home");
   const [qty, setQty] = useState(product.offers[0]?.qty ?? 1);
-  const [communes, setCommunes] = useState<Commune[]>([]);
-  const [loadingCommunes, setLoadingCommunes] = useState(false);
+  const [communesData, setCommunesData] = useState<{ code: number; items: Commune[] } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
   const wilaya = wilayas.find((w) => w.code === wilayaCode);
+  const communes = communesData && communesData.code === wilayaCode ? communesData.items : [];
+  const loadingCommunes = !!wilayaCode && askCommune && communesData?.code !== wilayaCode;
   const commune = communes.find((c) => c.id === communeId);
   const deskOk = allowDesk && wilaya?.deskPrice != null;
+  const delivery: "home" | "desk" = deskOk ? deliveryChoice : "home";
 
   useEffect(() => {
-    if (!deskOk && delivery === "desk") setDelivery("home");
-  }, [deskOk, delivery]);
-
-  useEffect(() => {
-    setCommuneId("");
-    setCommunes([]);
     if (!wilayaCode || !askCommune) return;
     let cancelled = false;
-    setLoadingCommunes(true);
     fetch(`/api/v1/locations/wilayas/${wilayaCode}/communes`)
       .then((r) => r.json())
-      .then((d) => !cancelled && setCommunes(d.items ?? []))
-      .finally(() => !cancelled && setLoadingCommunes(false));
+      .then((d) => !cancelled && setCommunesData({ code: wilayaCode, items: d.items ?? [] }))
+      .catch(() => !cancelled && setCommunesData({ code: wilayaCode, items: [] }));
     return () => {
       cancelled = true;
     };
@@ -247,7 +242,7 @@ export function OrderForm({
             placeholder="الهاتف"
             inputMode="tel"
             autoComplete="tel"
-            dir="rtl"
+            dir="ltr"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
           />
@@ -256,7 +251,10 @@ export function OrderForm({
           <select
             className={`${inputBase} appearance-none`}
             value={wilayaCode}
-            onChange={(e) => setWilayaCode(e.target.value ? Number(e.target.value) : "")}
+            onChange={(e) => {
+              setWilayaCode(e.target.value ? Number(e.target.value) : "");
+              setCommuneId("");
+            }}
           >
             <option value="">الولاية</option>
             {wilayas.map((w) => (

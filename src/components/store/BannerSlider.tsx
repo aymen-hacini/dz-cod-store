@@ -36,7 +36,6 @@ export function BannerSlider({ banners }: { banners: Banner[] }) {
           const img = (
             <picture>
               {b.mobileImage && <source media="(max-width: 640px)" srcSet={b.mobileImage} />}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={b.image} alt={b.title ?? ""} className="w-full h-[52vw] max-h-[460px] object-cover" />
             </picture>
           );
