@@ -11,8 +11,14 @@ const client =
   globalForDb.pg ??
   postgres(conn.url, {
     ssl: conn.ssl,
-    max: process.env.NODE_ENV === "production" ? 5 : 3,
-    prepare: false, // works with Supabase / Neon poolers
+    // Serverless + Supabase transaction pooler: one connection per instance,
+    // no prepared statements and no type introspection (it races under the
+    // pooler and throws "serializers[i] is not a function").
+    max: process.env.NODE_ENV === "production" ? 1 : 3,
+    prepare: false,
+    fetch_types: false,
+    idle_timeout: 20,
+    connect_timeout: 10,
   });
 if (process.env.NODE_ENV !== "production") globalForDb.pg = client;
 
