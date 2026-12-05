@@ -5,7 +5,7 @@ import { dzd, normalizePhone, PHONE_RE } from "@/lib/format";
 import { BagIcon } from "./StickyOrderBar";
 import { track } from "@/lib/track";
 
-type Offer = { qty: number; price: number; label?: string };
+type Offer = { qty: number; price: number; label?: string; best?: boolean; freeDesk?: boolean };
 export type FormProduct = {
   id: number;
   name: string;
@@ -88,7 +88,8 @@ export function OrderForm({
   const [wilayaCode, setWilayaCode] = useState<number | "">("");
   const [communeId, setCommuneId] = useState<number | "">("");
   const [deliveryChoice, setDelivery] = useState<"home" | "desk">("home");
-  const [qty, setQty] = useState(product.offers[0]?.qty ?? 1);
+  // the "best offer" starts selected when there is one
+  const [qty, setQty] = useState((product.offers.find((o) => o.best) ?? product.offers[0])?.qty ?? 1);
   const [communesData, setCommunesData] = useState<{ code: number; items: Commune[] } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -119,12 +120,13 @@ export function OrderForm({
   }, [wilayaCode, askCommune]);
 
   const subtotal = priceFor(product.price, product.offers, qty);
+  const freeDesk = !!product.offers.find((o) => o.qty === qty)?.freeDesk;
   const shipping = useMemo(() => {
     if (product.freeShipping) return 0;
     if (!wilaya) return null;
-    if (delivery === "desk") return wilaya.deskPrice ?? wilaya.homePrice;
+    if (delivery === "desk") return freeDesk ? 0 : (wilaya.deskPrice ?? wilaya.homePrice);
     return commune?.homePrice ?? wilaya.homePrice;
-  }, [product.freeShipping, wilaya, commune, delivery]);
+  }, [product.freeShipping, wilaya, commune, delivery, freeDesk]);
   const total = shipping == null ? null : subtotal + shipping;
 
   // Abandoned cart: save the partly filled form once the phone looks valid.
@@ -169,6 +171,26 @@ export function OrderForm({
 
   // Fake-order signals: time spent on the form and a hidden field bots fill in.
   const shownAt = useRef(0);
+  // Rise in once when the form scrolls into view (class added only after mount, so no-JS still shows it).
+  const wrapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const r = el.getBoundingClientRect();
+    if (r.top < window.innerHeight * 0.9) return; // already on screen: no entrance
+    el.classList.add("form-rise");
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) {
+          el.classList.add("is-in");
+          io.disconnect();
+        }
+      },
+      { threshold: 0.12 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   const honeypot = useRef<HTMLInputElement>(null);
   useEffect(() => {
     shownAt.current = Date.now();
@@ -221,7 +243,8 @@ export function OrderForm({
   }
 
   return (
-    <form id={formId} onSubmit={submit} noValidate className="relative scroll-mt-24 overflow-hidden rounded-[28px] border border-brand/15 bg-white shadow-[0_24px_60px_-28px_rgba(36,71,245,0.45)]">
+    <div ref={wrapRef} className="form-glow rounded-[28px]">
+    <form id={formId} onSubmit={submit} noValidate className="relative scroll-mt-24 overflow-hidden rounded-[28px] bg-white shadow-[0_24px_60px_-28px_rgba(36,71,245,0.45)]">
       <input ref={honeypot} type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
       <div className="bg-brand px-5 pb-6 pt-5 text-white">
         <h2 className="text-xl font-extrabold">{title}</h2>
@@ -242,20 +265,29 @@ export function OrderForm({
                   key={o.qty}
                   aria-pressed={active}
                   onClick={() => setQty(o.qty)}
-                  className={`flex items-center justify-between rounded-2xl border-2 px-4 py-3 text-right transition-colors ${active ? "border-brand bg-brand-soft" : "border-slate-200 hover:border-brand/40"}`}
+                  className={`relative flex items-center justify-between rounded-2xl border-2 px-4 py-3 text-right transition-colors ${o.best ? "mt-2" : ""} ${active ? "border-brand bg-brand-soft" : o.best ? "border-amber-300 hover:border-brand/40" : "border-slate-200 hover:border-brand/40"}`}
                 >
+                  {o.best && (
+                    <span className="best-sticker">
+                      <svg viewBox="0 0 24 24" className="size-3" fill="currentColor" aria-hidden><path d="m12 2.5 2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" /></svg>
+                      أفضل عرض
+                    </span>
+                  )}
                   <span className="flex items-center gap-3">
                     <span className={`grid size-5 place-items-center rounded-full border-2 ${active ? "border-brand" : "border-slate-300"}`}>
                       {active && <span className="size-2.5 rounded-full bg-brand" />}
                     </span>
                     <span>
                       <span className="block font-bold text-ink">{o.label ?? `${o.qty} قطع`}</span>
-                      {saved > 0 && <span className="mt-0.5 inline-block rounded-full bg-amber-100 px-2 text-[11px] font-bold text-amber-800">وفّر {dzd(saved)}</span>}
+                      <span className="mt-1 flex flex-wrap gap-1.5">
+                        {saved > 0 && <span className="inline-block rounded-full bg-amber-100 px-2 text-[11px] font-bold text-amber-800">وفّر {dzd(saved)}</span>}
+                        {o.freeDesk && !product.freeShipping && allowDesk && <FreeDeskLabel />}
+                      </span>
                     </span>
                   </span>
                   <span className="text-left">
-                    <span className="block text-lg font-extrabold text-ink">{dzd(o.price)}</span>
-                    {saved > 0 && <span className="block text-xs text-slate-400 line-through">{dzd(full)}</span>}
+                    <span className="block whitespace-nowrap text-lg font-extrabold text-ink">{dzd(o.price)}</span>
+                    {saved > 0 && <span className="block whitespace-nowrap text-xs text-slate-400 line-through">{dzd(full)}</span>}
                   </span>
                 </button>
               );
@@ -263,7 +295,7 @@ export function OrderForm({
           </fieldset>
         )}
 
-        <div className="space-y-4">
+        <div className="stagger space-y-4">
           <Field label="الإسم" required icon={I.user} error={errors.name}>
             <input className={inputBase} placeholder="الاسم واللقب" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!errors.name} />
           </Field>
@@ -300,10 +332,17 @@ export function OrderForm({
                   className={`rounded-xl px-3 py-2 text-sm font-bold transition-colors ${delivery === k ? "bg-white text-brand shadow-sm" : "text-slate-500"}`}
                 >
                   {label}
-                  {price != null && !product.freeShipping && <span className="block text-xs font-semibold opacity-70">{dzd(price)}</span>}
+                  {k === "desk" && freeDesk && !product.freeShipping ? (
+                    <span key={qty} className="pop-in mt-0.5 block text-xs font-extrabold text-emerald-600">مجاني</span>
+                  ) : (
+                    price != null && !product.freeShipping && <span className="block text-xs font-semibold opacity-70">{dzd(price)}</span>
+                  )}
                 </button>
               ))}
             </div>
+          )}
+          {deskOk && freeDesk && product.offers.length <= 1 && !product.freeShipping && (
+            <div className="-mt-2 flex justify-center"><FreeDeskLabel /></div>
           )}
           {noDeskHere && allowDesk && (
             <p className="-mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">لا يوجد مكتب شحن في هذه الولاية، التوصيل إلى المنزل فقط.</p>
@@ -376,14 +415,29 @@ export function OrderForm({
           <button
             type="submit"
             disabled={submitting || !product.inStock}
-            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand py-4 text-lg font-extrabold text-white transition hover:bg-brand-deep focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/30 active:scale-[.99] disabled:opacity-60"
+            className="cta-live flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand py-4 text-lg font-extrabold text-white transition hover:bg-brand-deep focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/30 active:scale-[.97] disabled:opacity-60"
           >
-            {submitting ? <span className="size-5 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <BagIcon />}
+            {submitting ? <span className="size-5 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <BagIcon className="cta-icon size-5" />}
             {product.inStock ? (submitting ? "جار إرسال الطلب..." : "اطلب الآن") : "نفدت الكمية"}
           </button>
         </div>
         {serverError && <div role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{serverError}</div>}
       </div>
     </form>
+    </div>
+  );
+}
+
+/** Animated "free stop desk delivery" label shown on offers that include it. */
+function FreeDeskLabel() {
+  return (
+    <span className="free-desk">
+      <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M3 6h11v9H3zM14 9h4l3 3v3h-7z" />
+        <circle cx="7" cy="17" r="1.8" />
+        <circle cx="17" cy="17" r="1.8" />
+      </svg>
+      توصيل مجاني للمكتب
+    </span>
   );
 }

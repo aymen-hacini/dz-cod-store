@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { OfferFlags } from "@/components/admin/OfferFlags";
 import { api } from "@/components/admin/api";
 import { Button, Card, Empty, Input, Label, Modal, PageHeader, Select, Spinner, Textarea, Toggle, cx, useToast } from "@/components/admin/ui";
 import { ImagesInput } from "@/components/admin/ImagesInput";
@@ -228,6 +229,7 @@ function Editor({ edit, setEdit, products, save }: { edit: Full; setEdit: (f: Fu
                 <Input type="number" placeholder="السعر" value={o.price} onChange={(e) => setEdit({ ...edit, offers: edit.offers!.map((x, j) => (j === i ? { ...x, price: Number(e.target.value) } : x)) })} />
                 <Input placeholder="العنوان" value={o.label ?? ""} onChange={(e) => setEdit({ ...edit, offers: edit.offers!.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} />
                 <Button variant="ghost" onClick={() => setEdit({ ...edit, offers: edit.offers!.filter((_, j) => j !== i) })}>✕</Button>
+                <OfferFlags offers={edit.offers!} i={i} onChange={(v) => setEdit({ ...edit, offers: v })} />
               </div>
             ))}
           </div>

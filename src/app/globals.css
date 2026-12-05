@@ -205,3 +205,195 @@ button {
     display: none;
   }
 }
+
+/* ---------- storefront: order form emphasis ---------- */
+@property --ring-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+/* a slow light that travels around the form's edge */
+.form-glow {
+  position: relative;
+  isolation: isolate;
+}
+.form-glow::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  border-radius: 30px;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--ring-angle),
+    color-mix(in srgb, var(--brand) 15%, transparent) 0deg,
+    var(--brand) 60deg,
+    #fbbf24 110deg,
+    color-mix(in srgb, var(--brand) 15%, transparent) 170deg 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: ring-spin 5s linear infinite;
+}
+@keyframes ring-spin {
+  to { --ring-angle: 360deg; }
+}
+/* rises in once when it scrolls into view */
+.form-rise {
+  opacity: 0;
+  transform: translateY(28px) scale(0.98);
+}
+.form-rise.is-in {
+  animation: form-rise 700ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+@keyframes form-rise {
+  to { opacity: 1; transform: none; }
+}
+/* fields arrive one after another inside the form */
+.form-rise.is-in .stagger > * {
+  animation: field-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.form-rise.is-in .stagger > *:nth-child(1) { animation-delay: 160ms; }
+.form-rise.is-in .stagger > *:nth-child(2) { animation-delay: 220ms; }
+.form-rise.is-in .stagger > *:nth-child(3) { animation-delay: 280ms; }
+.form-rise.is-in .stagger > *:nth-child(4) { animation-delay: 340ms; }
+.form-rise.is-in .stagger > *:nth-child(5) { animation-delay: 400ms; }
+.form-rise.is-in .stagger > *:nth-child(n + 6) { animation-delay: 460ms; }
+@keyframes field-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* order now button: a light sweeps across, a soft ring breathes out */
+.cta-live {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  animation: cta-breathe 2.4s ease-in-out infinite;
+}
+.cta-live::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.45) 50%, transparent 65%);
+  transform: translateX(120%);
+  animation: cta-shine 3.2s ease-in-out infinite;
+}
+.cta-live:disabled {
+  animation: none;
+}
+.cta-live:disabled::after {
+  display: none;
+}
+.cta-live .cta-icon {
+  animation: cta-wiggle 3.2s ease-in-out infinite;
+}
+@keyframes cta-breathe {
+  0%, 100% { box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--brand) 70%, transparent), 0 0 0 0 color-mix(in srgb, var(--brand) 45%, transparent); }
+  50% { box-shadow: 0 14px 30px -10px color-mix(in srgb, var(--brand) 80%, transparent), 0 0 0 10px color-mix(in srgb, var(--brand) 0%, transparent); }
+}
+@keyframes cta-shine {
+  0%, 55% { transform: translateX(120%); }
+  85%, 100% { transform: translateX(-120%); }
+}
+@keyframes cta-wiggle {
+  0%, 70%, 100% { transform: rotate(0); }
+  76% { transform: rotate(-14deg); }
+  82% { transform: rotate(12deg); }
+  88% { transform: rotate(-6deg); }
+}
+
+/* ---------- offer stickers ---------- */
+.best-sticker {
+  position: absolute;
+  top: -11px;
+  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  border-radius: 9999px;
+  padding: 3px 10px 3px 12px;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #fff;
+  background: linear-gradient(120deg, #f59e0b, #f97316 55%, #ef4444);
+  box-shadow: 0 6px 14px -6px rgb(234 88 12 / 0.8);
+  transform-origin: 50% -6px;
+  animation: sticker-swing 2.8s ease-in-out infinite;
+}
+.best-sticker::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.6) 50%, transparent 70%);
+  transform: translateX(130%);
+  animation: cta-shine 2.8s ease-in-out infinite;
+}
+.best-sticker svg {
+  animation: star-spin 2.8s ease-in-out infinite;
+}
+@keyframes sticker-swing {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(3deg) scale(1.05); }
+}
+@keyframes star-spin {
+  0%, 60% { transform: rotate(0) scale(1); }
+  80% { transform: rotate(180deg) scale(1.25); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+.free-desk {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 9999px;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #047857;
+  background: #d1fae5;
+  box-shadow: 0 0 0 0 rgb(16 185 129 / 0.5);
+  animation: free-pulse 2s ease-out infinite;
+}
+.free-desk svg {
+  animation: truck-drive 2s ease-in-out infinite;
+}
+@keyframes free-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(16 185 129 / 0.55); }
+  70%, 100% { box-shadow: 0 0 0 7px rgb(16 185 129 / 0); }
+}
+@keyframes truck-drive {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-3px); }
+}
+.pop-in {
+  animation: pop-in 380ms cubic-bezier(0.2, 0.9, 0.3, 1.5);
+}
+@keyframes pop-in {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .form-glow::before,
+  .cta-live,
+  .cta-live::after,
+  .cta-live .cta-icon,
+  .best-sticker,
+  .best-sticker::after,
+  .best-sticker svg,
+  .free-desk,
+  .free-desk svg,
+  .pop-in,
+  .form-rise.is-in .stagger > * {
+    animation: none;
+  }
+  .form-rise,
+  .form-rise.is-in {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+}

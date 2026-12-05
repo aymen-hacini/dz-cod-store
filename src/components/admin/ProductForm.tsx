@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { OfferFlags } from "./OfferFlags";
 import { useRouter } from "next/navigation";
 import { api } from "./api";
 import { Button, Card, Input, Label, Select, Textarea, Toggle, useToast } from "./ui";
@@ -107,11 +108,12 @@ export function ProductForm({ id }: { id?: number }) {
           </div>
           <p className="text-xs text-slate-500">مثال: 1 قطعة بـ 3900، قطعتان بـ 7000. إذا اختار الزبون كمية بدون عرض، يحسب السعر العادي × الكمية.</p>
           {p.offers.map((o, i) => (
-            <div key={i} className="grid grid-cols-[80px_1fr_1fr_auto] gap-2 items-end">
+            <div key={i} className="grid grid-cols-[80px_1fr_1fr_auto] gap-2 items-end rounded-xl border border-slate-100 p-2">
               <Label label="الكمية"><Input type="number" min={1} value={o.qty} onChange={(e) => set("offers", p.offers.map((x, j) => (j === i ? { ...x, qty: Number(e.target.value) } : x)))} /></Label>
               <Label label="السعر الإجمالي"><Input type="number" min={0} value={o.price} onChange={(e) => set("offers", p.offers.map((x, j) => (j === i ? { ...x, price: Number(e.target.value) } : x)))} /></Label>
               <Label label="العنوان"><Input placeholder="باكين (وفر 800 د.ج)" value={o.label ?? ""} onChange={(e) => set("offers", p.offers.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} /></Label>
               <Button type="button" variant="ghost" onClick={() => set("offers", p.offers.filter((_, j) => j !== i))}>✕</Button>
+              <OfferFlags offers={p.offers} i={i} onChange={(v) => set("offers", v)} />
             </div>
           ))}
         </Card>

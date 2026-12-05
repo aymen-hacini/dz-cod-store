@@ -9,6 +9,8 @@ const offer = z.object({
   qty: z.number().int().min(1),
   price: z.number().int().min(0),
   label: z.string().max(80).optional(),
+  best: z.boolean().optional(),
+  freeDesk: z.boolean().optional(),
 });
 
 const tok = z.string().trim().max(600).optional();

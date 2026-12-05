@@ -15,9 +15,9 @@ export function StickyOrderBar({ label = "اطلب الآن", target = "order-fo
     <div className={`fixed inset-x-0 bottom-0 z-40 p-3 transition-transform duration-300 ${hidden ? "translate-y-full" : ""}`}>
       <button
         onClick={() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" })}
-        className="mx-auto flex w-full max-w-xl items-center justify-center gap-2 rounded-2xl bg-brand py-4 text-lg font-extrabold text-white shadow-[0_12px_30px_-10px_rgba(36,71,245,0.7)] ring-4 ring-white"
+        className="cta-live mx-auto flex w-full max-w-xl items-center justify-center gap-2 rounded-2xl bg-brand py-4 text-lg font-extrabold text-white outline-solid outline-4 outline-white active:scale-[.97]"
       >
-        <BagIcon />
+        <BagIcon className="cta-icon size-5" />
         {label}
       </button>
     </div>

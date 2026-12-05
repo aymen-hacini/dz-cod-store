@@ -26,7 +26,8 @@ export const orderStatus = pgEnum("order_status", [
 
 export const deliveryType = pgEnum("delivery_type", ["home", "desk"]);
 
-export type Offer = { qty: number; price: number; label?: string };
+/** best: shows a "best offer" sticker. freeDesk: stop desk delivery is free with this offer. */
+export type Offer = { qty: number; price: number; label?: string; best?: boolean; freeDesk?: boolean };
 /** Ad pixels for one product or landing page. Tokens enable server-side events (Meta Conversions API, TikTok Events API). */
 export type PixelConfig = { metaPixelId?: string; metaToken?: string; metaTestCode?: string; tiktokPixelId?: string; tiktokToken?: string; tiktokTestCode?: string };
 /** Sections written by the AI landing page builder (or by hand). */

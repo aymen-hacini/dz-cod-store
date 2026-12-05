@@ -68,8 +68,9 @@ async function loadSellable(productId: number, landingPageId?: number | null) {
 
 export async function quote(input: z.infer<typeof quoteInput>) {
   const { product, offers } = await loadSellable(input.productId, input.landingPageId);
-  const { total: subtotal, label } = priceFor(product.price, offers, input.quantity);
-  const shipping = product.freeShipping ? 0 : await shippingPrice(input.wilayaCode, input.communeId, input.deliveryType);
+  const { total: subtotal, label, offer } = priceFor(product.price, offers, input.quantity);
+  const freeDesk = input.deliveryType === "desk" && !!offer?.freeDesk;
+  const shipping = product.freeShipping || freeDesk ? 0 : await shippingPrice(input.wilayaCode, input.communeId, input.deliveryType);
   return { subtotal, shippingCost: shipping, total: subtotal + shipping, offerLabel: label };
 }
 
@@ -98,8 +99,9 @@ export async function createOrderFromCheckout(input: CheckoutInput, meta: { ip?:
   if (input.website?.trim()) return { id: 0, total: 0, duplicate: true, risk: 100 };
   const risk = await screenOrder({ phone: input.phone, customerName: input.customerName, ip: meta.ip ?? null, userAgent: meta.userAgent ?? null, elapsedMs: input.elapsedMs });
 
-  const { total: subtotal, label } = priceFor(product.price, offers, input.quantity);
-  const shipping = product.freeShipping ? 0 : await shippingPrice(input.wilayaCode, input.communeId, input.deliveryType);
+  const { total: subtotal, label, offer } = priceFor(product.price, offers, input.quantity);
+  const freeDesk = input.deliveryType === "desk" && !!offer?.freeDesk;
+  const shipping = product.freeShipping || freeDesk ? 0 : await shippingPrice(input.wilayaCode, input.communeId, input.deliveryType);
   const total = subtotal + shipping;
 
   const order = await db.transaction(async (tx) => {
