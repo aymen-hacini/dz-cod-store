@@ -64,3 +64,21 @@ export const CARRIERS = [
   { id: "dhd", name: "DHD Express" },
   { id: "other", name: "أخرى" },
 ] as const;
+
+/**
+ * Status tile palette for the admin summary cards: a two-stop gradient per status.
+ * Hues follow the order lifecycle: warm for waiting, blue/violet for moving parcels,
+ * green for good outcomes, red/orange for losses, slate for spam.
+ */
+export const STATUS_TILE: Record<OrderStatus, { from: string; to: string }> = {
+  pending: { from: "#fbbf24", to: "#f97316" },
+  callback: { from: "#38bdf8", to: "#2563eb" },
+  confirmed: { from: "#34d399", to: "#0d9488" },
+  cancelled: { from: "#fb7185", to: "#be123c" },
+  spam: { from: "#94a3b8", to: "#475569" },
+  shipped: { from: "#818cf8", to: "#4338ca" },
+  in_transit: { from: "#c084fc", to: "#7c3aed" },
+  delivered: { from: "#4ade80", to: "#15803d" },
+  returned: { from: "#fdba74", to: "#c2410c" },
+  failed: { from: "#f87171", to: "#991b1b" },
+};

@@ -7,7 +7,7 @@ import { getSettings } from "@/server/services/settings";
 import { brandStyle, formWilayas } from "@/lib/storefront";
 import { ProductPixels } from "@/components/store/StorePixels";
 import { TrackView } from "@/components/store/TrackView";
-import { LandingBody, LandingFaq, LandingIntro } from "@/components/store/LandingSections";
+import { LandingFaq, LandingStory } from "@/components/store/LandingSections";
 
 export const dynamic = "force-dynamic";
 
@@ -28,17 +28,7 @@ export default async function LandingPage({ params }: Props) {
   return (
     <div style={brandStyle(settings.primaryColor)} className="bg-white pb-28">
       <div className="mx-auto max-w-xl">
-        {lp.headline && <h1 className="px-4 pt-6 pb-3 text-center text-2xl font-extrabold leading-snug text-ink">{lp.headline}</h1>}
-        <LandingIntro c={c} />
-        {lp.images.slice(0, 1).map((src) => (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img key={src} src={src} alt={lp.title} loading="eager" className="w-full block" />
-        ))}
-        <LandingBody c={c} cta={c.cta || "اطلب الآن"} />
-        {lp.images.slice(1).map((src, i) => (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img key={src + i} src={src} alt="" loading={i < 1 ? "eager" : "lazy"} className="w-full block" />
-        ))}
+        <LandingStory c={c} images={lp.images} headline={lp.headline} title={lp.title} cta={c.cta || "اطلب الآن"} />
         <div className="px-3 pt-6 space-y-5">
           <TrustBadges />
           <TrackView id={lp.product.id} name={lp.product.name} price={lp.product.price} />

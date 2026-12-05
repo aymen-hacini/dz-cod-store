@@ -126,37 +126,78 @@ const fold = (s: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
-const communeCache = new Map<string, { at: number; names: string[] }>();
+type EcoCommune = { name: string; desk: boolean | null };
+const communeCache = new Map<string, { at: number; rows: EcoCommune[] }>();
+
+const truthy = (v: unknown) => v === true || v === 1 || v === "1" || (typeof v === "string" && /^(true|oui|yes)$/i.test(v));
+
+/**
+ * GET /get/communes?wilaya_id=N. Each row carries the commune name ("nom") and whether
+ * the carrier has a stop desk there ("has_stop_desk"). desk is null when the field is missing.
+ * Cached 6 hours per platform and wilaya (the API allows 50 calls/minute).
+ */
+export async function ecoCommunes(cfg: EcotrackCfg, wilaya: number): Promise<EcoCommune[]> {
+  const key = `${ecotrackHost(cfg.domain)}:${wilaya}`;
+  const hit = communeCache.get(key);
+  if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.rows;
+  const data = await ecoFetch(cfg, "get/communes", { query: { wilaya_id: String(wilaya) } });
+  const list = Array.isArray(data) ? data : data && typeof data === "object" ? Object.values(data as object) : [];
+  const rows: EcoCommune[] = [];
+  for (const r of list) {
+    if (!r || typeof r !== "object") continue;
+    const o = r as Record<string, unknown>;
+    const name = String(o.nom ?? o.name ?? o.commune ?? "").trim();
+    if (!name) continue;
+    const flag = o.has_stop_desk ?? o.stop_desk ?? o.hasStopDesk ?? o.is_stop_desk;
+    rows.push({ name, desk: flag === undefined || flag === null ? null : truthy(flag) });
+  }
+  if (rows.length) communeCache.set(key, { at: Date.now(), rows });
+  return rows;
+}
+
+const stripCore = (s: string) => s.replace(/\b(el|al|ain|oued|sidi|bordj|ouled|beni|bir|hassi|ben|bou)\b/g, "").replace(/\s+/g, "");
+
+/** Find the carrier's spelling of a commune name (exact, then looser matches). */
+export function pickName(names: string[], name: string): string | undefined {
+  const target = fold(name);
+  if (!target) return undefined;
+  return (
+    names.find((n) => fold(n) === target) ??
+    names.find((n) => fold(n).replace(/\s+/g, "") === target.replace(/\s+/g, "")) ??
+    names.find((n) => stripCore(fold(n)) && stripCore(fold(n)) === stripCore(target)) ??
+    names.find((n) => fold(n).length > 3 && (fold(n).includes(target) || target.includes(fold(n))))
+  );
+}
 
 /**
  * ECOTRACK rejects a commune name it doesn't know, so map ours to theirs
  * (e.g. "Bordj El Kiffan" vs "Bordj el kiffan", "El Harrach" vs "Harrach").
  */
 async function matchCommune(cfg: EcotrackCfg, wilaya: number, name: string) {
-  const key = `${ecotrackHost(cfg.domain)}:${wilaya}`;
-  let entry = communeCache.get(key);
-  if (!entry || Date.now() - entry.at > 6 * 3600_000) {
-    try {
-      const data = await ecoFetch(cfg, "get/communes", { query: { wilaya_id: String(wilaya) } });
-      const rows = Array.isArray(data) ? data : data && typeof data === "object" ? Object.values(data as object) : [];
-      const names = rows.map((r) => (r && typeof r === "object" ? String((r as { nom?: unknown; name?: unknown }).nom ?? (r as { name?: unknown }).name ?? "") : "")).filter(Boolean);
-      entry = { at: Date.now(), names };
-      if (names.length) communeCache.set(key, entry);
-    } catch {
-      return name;
-    }
+  let rows: EcoCommune[];
+  try {
+    rows = await ecoCommunes(cfg, wilaya);
+  } catch {
+    return name;
   }
-  if (!entry.names.length) return name;
-  const target = fold(name);
-  const strip = (s: string) => s.replace(/\b(el|al|ain|oued|sidi|bordj|ouled|beni|bir|hassi|ben|bou)\b/g, "").replace(/\s+/g, "");
-  const exact = entry.names.find((n) => fold(n) === target);
-  if (exact) return exact;
-  const loose = entry.names.find((n) => fold(n).replace(/\s+/g, "") === target.replace(/\s+/g, ""));
-  if (loose) return loose;
-  const core = entry.names.find((n) => strip(fold(n)) && strip(fold(n)) === strip(target));
-  if (core) return core;
-  const partial = entry.names.find((n) => fold(n).includes(target) || target.includes(fold(n)));
-  return partial ?? name;
+  return pickName(rows.map((r) => r.name), name) ?? name;
+}
+
+/**
+ * Which of our communes have a stop desk on this platform.
+ * Returns null when the platform doesn't say (no flag in its data), so callers show every commune.
+ */
+export async function stopDeskFlags(cfg: EcotrackCfg, wilaya: number, ours: { id: number; nameFr: string }[]) {
+  const rows = await ecoCommunes(cfg, wilaya);
+  if (!rows.length || rows.every((r) => r.desk === null)) return null;
+  const names = rows.map((r) => r.name);
+  const desk = new Map(rows.map((r) => [r.name, !!r.desk]));
+  const out = new Map<number, boolean>();
+  for (const c of ours) {
+    const n = pickName(names, c.nameFr);
+    out.set(c.id, n ? desk.get(n) === true : false);
+  }
+  return out;
 }
 
 /** ECOTRACK wants 9-10 digits: 0555123456 or 555123456. */

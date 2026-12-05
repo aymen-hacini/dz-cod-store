@@ -15,7 +15,7 @@ export type FormProduct = {
   inStock: boolean;
 };
 export type FormWilaya = { code: number; nameAr: string; homePrice: number; deskPrice: number | null };
-type Commune = { id: number; nameAr: string; homePrice: number | null };
+type Commune = { id: number; nameAr: string; homePrice: number | null; desk?: boolean };
 
 function priceFor(unit: number, offers: Offer[], qty: number) {
   const o = offers.find((x) => x.qty === qty);
@@ -97,9 +97,14 @@ export function OrderForm({
   const wilaya = wilayas.find((w) => w.code === wilayaCode);
   const communes = communesData && communesData.code === wilayaCode ? communesData.items : [];
   const loadingCommunes = !!wilayaCode && askCommune && communesData?.code !== wilayaCode;
-  const commune = communes.find((c) => c.id === communeId);
-  const deskOk = allowDesk && wilaya?.deskPrice != null;
+  // When DHD is connected each commune says whether it has a stop desk.
+  const deskKnown = communes.some((c) => c.desk !== undefined);
+  const deskCommunes = deskKnown ? communes.filter((c) => c.desk) : communes;
+  const noDeskHere = !!wilaya && askCommune && !loadingCommunes && deskKnown && deskCommunes.length === 0;
+  const deskOk = allowDesk && (!wilaya || wilaya.deskPrice != null) && !noDeskHere;
   const delivery: "home" | "desk" = deskOk ? deliveryChoice : "home";
+  const shownCommunes = delivery === "desk" ? deskCommunes : communes;
+  const commune = shownCommunes.find((c) => c.id === communeId);
 
   useEffect(() => {
     if (!wilayaCode || !askCommune) return;
@@ -117,7 +122,7 @@ export function OrderForm({
   const shipping = useMemo(() => {
     if (product.freeShipping) return 0;
     if (!wilaya) return null;
-    if (delivery === "desk") return wilaya.deskPrice;
+    if (delivery === "desk") return wilaya.deskPrice ?? wilaya.homePrice;
     return commune?.homePrice ?? wilaya.homePrice;
   }, [product.freeShipping, wilaya, commune, delivery]);
   const total = shipping == null ? null : subtotal + shipping;
@@ -157,7 +162,7 @@ export function OrderForm({
     if (name.trim().length < 2) e.name = "يرجى إدخال الاسم الكامل";
     if (!PHONE_RE.test(normalizePhone(phone))) e.phone = "رقم الهاتف غير صحيح (مثال: 0550123456)";
     if (!wilayaCode) e.wilaya = "يرجى اختيار الولاية";
-    if (askCommune && wilayaCode && communes.length > 0 && !communeId) e.commune = "يرجى اختيار البلدية";
+    if (askCommune && wilayaCode && shownCommunes.length > 0 && !commune) e.commune = delivery === "desk" ? "يرجى اختيار بلدية المكتب" : "يرجى اختيار البلدية";
     setErrors(e);
     return Object.keys(e).length === 0;
   }
@@ -274,6 +279,35 @@ export function OrderForm({
               aria-invalid={!!errors.phone}
             />
           </Field>
+          {deskOk && (
+            <div role="radiogroup" aria-label="طريقة التوصيل" className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1">
+              {(
+                [
+                  ["home", "إلى المنزل", wilaya ? (commune?.homePrice ?? wilaya.homePrice) : null],
+                  ["desk", "إلى مكتب الشحن", wilaya?.deskPrice ?? null],
+                ] as const
+              ).map(([k, label, price]) => (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={delivery === k}
+                  key={k}
+                  onClick={() => {
+                    setDelivery(k);
+                    // a commune without a stop desk can't stay selected for desk delivery
+                    if (k === "desk" && deskKnown && commune && !commune.desk) setCommuneId("");
+                  }}
+                  className={`rounded-xl px-3 py-2 text-sm font-bold transition-colors ${delivery === k ? "bg-white text-brand shadow-sm" : "text-slate-500"}`}
+                >
+                  {label}
+                  {price != null && !product.freeShipping && <span className="block text-xs font-semibold opacity-70">{dzd(price)}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+          {noDeskHere && allowDesk && (
+            <p className="-mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">لا يوجد مكتب شحن في هذه الولاية، التوصيل إلى المنزل فقط.</p>
+          )}
           <div className={askCommune ? "grid gap-4 sm:grid-cols-2" : ""}>
             <Field label="الولاية" required icon={I.sign} error={errors.wilaya}>
               <select
@@ -293,15 +327,17 @@ export function OrderForm({
               </select>
             </Field>
             {askCommune && (
-              <Field label="البلدية" required icon={I.home} error={errors.commune}>
+              <Field label={delivery === "desk" ? "بلدية مكتب الشحن" : "البلدية"} required icon={I.home} error={errors.commune}>
                 <select
                   className={`${inputBase} appearance-none disabled:bg-slate-50 disabled:text-slate-400`}
                   value={communeId}
                   disabled={!wilayaCode || loadingCommunes}
                   onChange={(e) => setCommuneId(e.target.value ? Number(e.target.value) : "")}
                 >
-                  <option value="">{loadingCommunes ? "جار التحميل..." : wilayaCode ? "اختر البلدية" : "اختر الولاية أولا"}</option>
-                  {communes.map((c) => (
+                  <option value="">
+                    {loadingCommunes ? "جار التحميل..." : !wilayaCode ? "اختر الولاية أولا" : delivery === "desk" && deskKnown ? `اختر المكتب (${deskCommunes.length} متوفر)` : "اختر البلدية"}
+                  </option>
+                  {shownCommunes.map((c) => (
                     <option key={c.id} value={c.id}>{c.nameAr}</option>
                   ))}
                 </select>
@@ -309,28 +345,6 @@ export function OrderForm({
             )}
           </div>
 
-          {deskOk && (
-            <div role="radiogroup" aria-label="طريقة التوصيل" className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1">
-              {(
-                [
-                  ["home", "إلى المنزل", wilaya ? (commune?.homePrice ?? wilaya.homePrice) : null],
-                  ["desk", "إلى مكتب الشحن", wilaya?.deskPrice ?? null],
-                ] as const
-              ).map(([k, label, price]) => (
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={delivery === k}
-                  key={k}
-                  onClick={() => setDelivery(k)}
-                  className={`rounded-xl px-3 py-2 text-sm font-bold transition-colors ${delivery === k ? "bg-white text-brand shadow-sm" : "text-slate-500"}`}
-                >
-                  {label}
-                  {price != null && !product.freeShipping && <span className="block text-xs font-semibold opacity-70">{dzd(price)}</span>}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
       </div>
 

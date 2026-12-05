@@ -5,7 +5,7 @@ import { api } from "./api";
 import { Button, Card, Empty, Input, Modal, PageHeader, Select, Spinner, cx, useToast } from "./ui";
 import { OrderDrawer } from "./OrderDrawer";
 import { NewOrderModal } from "./NewOrderModal";
-import { CARRIERS, ORDER_STATUSES, STATUS_COLORS, STATUS_LABELS, TRANSITIONS, type OrderStatus } from "@/lib/status";
+import { CARRIERS, ORDER_STATUSES, STATUS_COLORS, STATUS_LABELS, STATUS_TILE, TRANSITIONS, type OrderStatus } from "@/lib/status";
 import { dzd, formatDate } from "@/lib/format";
 
 export type OrderRow = {
@@ -189,16 +189,9 @@ export function OrdersPanel() {
       />
 
       {/* status summary cards */}
-      <div className="grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-10 gap-2 mb-4">
+      <div className="grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-10 gap-2.5 mb-4">
         {TABS.filter((s) => s !== "all").map((s) => (
-          <button
-            key={s}
-            onClick={() => setStatus(s)}
-            className={cx("rounded-xl border bg-white p-2.5 text-right transition", status === s ? "border-brand ring-1 ring-brand bg-brand-soft" : "border-slate-200 hover:border-slate-400")}
-          >
-            <div className="text-[11px] text-slate-500 font-semibold truncate">{STATUS_LABELS[s as OrderStatus]}</div>
-            <div className="text-lg font-extrabold num text-right">{counts?.[s] ?? "–"}</div>
-          </button>
+          <StatusTile key={s} s={s as OrderStatus} active={status === s} count={counts?.[s]} onPick={() => setStatus(s)} />
         ))}
       </div>
 
@@ -497,3 +490,39 @@ function ShipModal({ ids, onClose, onDone }: { ids: number[] | null; onClose: ()
 }
 
 export { ORDER_STATUSES };
+
+/** Coloured summary card for one status: gradient per status, lift on hover, ripple and pop on click. */
+function StatusTile({ s, active, count, onPick }: { s: OrderStatus; active: boolean; count?: number; onPick: () => void }) {
+  const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
+  const [pop, setPop] = useState(0);
+  const c = STATUS_TILE[s];
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        const id = Date.now();
+        // keyboard clicks report 0,0: ripple from the centre then
+        const x = e.clientX ? e.clientX - r.left : r.width / 2;
+        const y = e.clientY ? e.clientY - r.top : r.height / 2;
+        setRipples((v) => [...v, { id, x, y }]);
+        setTimeout(() => setRipples((v) => v.filter((p) => p.id !== id)), 650);
+        setPop((n) => n + 1);
+        onPick();
+      }}
+      // alternate two identical animations so every click replays the pop
+      className={cx("status-tile", pop > 0 && (pop % 2 ? "tile-pop" : "tile-pop-b"))}
+      style={{ "--tile-a": c.from, "--tile-b": c.to } as React.CSSProperties}
+    >
+      {ripples.map((p) => (
+        <span key={p.id} className="tile-ripple" style={{ left: p.x, top: p.y }} />
+      ))}
+      <div className="flex items-center gap-1.5">
+        <span className="tile-dot" />
+        <span className="tile-label text-[11px] font-bold leading-tight">{STATUS_LABELS[s]}</span>
+      </div>
+      <div className="tile-count mt-1 text-xl font-extrabold num">{count ?? "–"}</div>
+    </button>
+  );
+}

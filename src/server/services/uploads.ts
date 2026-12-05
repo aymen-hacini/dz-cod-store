@@ -41,12 +41,19 @@ async function supabaseUpload(key: string, bytes: Buffer, type: string) {
 
 /** Save an uploaded image: Supabase Storage, else S3-compatible storage, else public/uploads (local dev). */
 export async function saveUpload(file: File): Promise<{ url: string }> {
-  const ext = TYPES[file.type];
-  if (!ext) throw badRequest("نوع الملف غير مدعوم (jpg, png, webp, gif, avif)");
+  if (!TYPES[file.type]) throw badRequest("نوع الملف غير مدعوم (jpg, png, webp, gif, avif)");
   if (file.size > MAX_BYTES) throw badRequest("حجم الصورة أكبر من 8 ميغابايت");
+  return saveImageBytes(Buffer.from(await file.arrayBuffer()), file.type);
+}
+
+/** Same storage as uploads, for images made on the server (AI generated). */
+export async function saveImageBytes(bytes: Buffer, type: string): Promise<{ url: string }> {
+  const ext = TYPES[type];
+  if (!ext) throw badRequest("نوع الصورة غير مدعوم");
+  if (bytes.length > MAX_BYTES) throw badRequest("حجم الصورة أكبر من 8 ميغابايت");
+  const file = { type };
   const now = new Date();
   const key = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}/${randomBytes(8).toString("hex")}.${ext}`;
-  const bytes = Buffer.from(await file.arrayBuffer());
 
   if ((process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL) && (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY)) {
     return { url: await supabaseUpload(key, bytes, file.type) };

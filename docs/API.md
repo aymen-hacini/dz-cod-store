@@ -193,3 +193,8 @@ Server-side events: `POST /api/v1/events` (PageView, ViewContent, InitiateChecko
 
 ### AI landing pages
 `POST /api/v1/admin/landing-pages/ai` writes a draft in Algerian Arabic with Google Gemini (`gemini-3.8-flash`, override with `GEMINI_MODEL`). Needs `GEMINI_API_KEY` (free key: https://aistudio.google.com/apikey).
+
+The draft includes `visuals`: 4 poster briefs (hero, benefit, detail, offer). `POST /api/v1/admin/landing-pages/ai/image` `{"productId":1,"visual":{...},"withText":true}` turns one brief into a vertical 9:16 Canva-style poster of the real product (its photos are sent as reference) and returns `{url}`. Model `gemini-3.1-flash-image`, override with `GEMINI_IMAGE_MODEL`. Image generation needs billing enabled on the Gemini key's Google Cloud project.
+
+### Stop desk communes (DHD)
+`GET /api/v1/locations/wilayas/{code}/communes` adds `desk: true|false` to each commune when DHD is connected, from ECOTRACK `get/communes` (`has_stop_desk`), cached 6 hours. The checkout lists only `desk: true` communes for stop desk delivery and hides stop desk in wilayas where DHD has none. Without DHD, `desk` is left out and every commune is shown.

@@ -121,21 +121,44 @@ function AiModal({ open, products, onClose, onDone }: { open: boolean; products:
   const [angle, setAngle] = useState<(typeof ANGLES)[number]["id"]>("benefits");
   const [notes, setNotes] = useState("");
   const [reviews, setReviews] = useState(true);
+  const [withImages, setWithImages] = useState(true);
+  const [withText, setWithText] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState<string | null>(null);
   async function run() {
     if (!productId) return toast("اختر المنتج", "err");
     setBusy(true);
+    setStage("جار كتابة النصوص...");
     try {
-      const r = await api<{ title: string; slug: string; productId: number; headline: string; content: Content }>("/admin/landing-pages/ai", {
+      const r = await api<{ title: string; slug: string; productId: number; headline: string; content: Content; visuals: { role: string; scene: string; overlay: string }[] }>("/admin/landing-pages/ai", {
         method: "POST",
         json: { productId, angle, notes: notes.trim() || undefined, reviews },
       });
-      toast("جاهزة! راجع النصوص ثم احفظ");
-      onDone({ ...blank(r.productId), title: r.title, slug: r.slug, headline: r.headline, content: r.content });
+      let images: string[] = [];
+      if (withImages && r.visuals?.length) {
+        // one request per poster, in parallel: each takes 10-30 s
+        let done = 0;
+        setStage(`جار تصميم الصور 0/${r.visuals.length}...`);
+        const results = await Promise.allSettled(
+          r.visuals.map((visual) =>
+            api<{ url: string }>("/admin/landing-pages/ai/image", { method: "POST", json: { productId, visual, withText } }).finally(() => {
+              done++;
+              setStage(`جار تصميم الصور ${done}/${r.visuals.length}...`);
+            }),
+          ),
+        );
+        images = results.flatMap((x) => (x.status === "fulfilled" ? [x.value.url] : []));
+        const failed = results.find((x): x is PromiseRejectedResult => x.status === "rejected");
+        if (failed && !images.length) toast(`النصوص جاهزة لكن الصور لم تنجح: ${failed.reason instanceof Error ? failed.reason.message : ""}`, "err");
+        else if (failed) toast(`تم تصميم ${images.length} من ${r.visuals.length} صور`, "err");
+      }
+      toast(images.length ? "جاهزة! راجع النصوص والصور ثم احفظ" : "جاهزة! راجع النصوص ثم احفظ");
+      onDone({ ...blank(r.productId), title: r.title, slug: r.slug, headline: r.headline, content: r.content, images });
     } catch (e) {
       toast(e instanceof Error ? e.message : "خطأ", "err");
     } finally {
       setBusy(false);
+      setStage(null);
     }
   }
   return (
@@ -159,8 +182,10 @@ function AiModal({ open, products, onClose, onDone }: { open: boolean; products:
           <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="مثال: للأمهات، يركز على الجودة التركية، عرض 2 قطع بـ 4500 دج هذا الأسبوع" />
         </Label>
         <Toggle checked={reviews} onChange={setReviews} label="أضف آراء زبائن (تقدر تعدلها أو تحذفها)" />
-        <p className="text-xs text-slate-500">يقرأ وصف المنتج وصوره ويكتب العنوان، الفوائد، المشكل والحل، طريقة الاستعمال، الأسئلة المتكررة والضمان بالدارجة الجزائرية. تأخذ العملية من 20 ثانية إلى دقيقة.</p>
-        <Button className="w-full" loading={busy} onClick={run}>{busy ? "جار الكتابة..." : "✨ اكتب الصفحة"}</Button>
+        <Toggle checked={withImages} onChange={setWithImages} label="صمم 4 صور إعلانية عمودية 9:16 من صور المنتج" />
+        {withImages && <Toggle checked={withText} onChange={setWithText} label="اكتب عبارات قصيرة بالعربية على الصور" />}
+        <p className="text-xs text-slate-500">يقرأ وصف المنتج وصوره ويكتب العنوان، الفوائد، المشكل والحل، طريقة الاستعمال، الأسئلة المتكررة والضمان بالدارجة الجزائرية{withImages ? "، ثم يصمم صورا بنفس المنتج بأسلوب Canva بألوان متجرك" : ""}. تأخذ العملية من 30 ثانية إلى دقيقتين.</p>
+        <Button className="w-full" loading={busy} onClick={run}>{busy ? stage ?? "جار العمل..." : "✨ أنشئ الصفحة"}</Button>
       </div>
     </Modal>
   );
@@ -191,7 +216,7 @@ function Editor({ edit, setEdit, products, save }: { edit: Full; setEdit: (f: Fu
             </Label>
             <Label label="العنوان الرئيسي"><Input value={edit.headline ?? ""} onChange={(e) => setEdit({ ...edit, headline: e.target.value })} /></Label>
           </div>
-          <Label label="الصور" hint="الصورة الأولى تحت العنوان، والباقي بعد النصوص. إذا تركتها فارغة تستعمل صور المنتج"><ImagesInput tall value={edit.images} onChange={(v) => setEdit({ ...edit, images: v })} /></Label>
+          <Label label="الصور" hint="الصورة الأولى في الأعلى، والباقي بين أقسام الصفحة. إذا تركتها فارغة تستعمل صور المنتج"><ImagesInput tall value={edit.images} onChange={(v) => setEdit({ ...edit, images: v })} /></Label>
           <div>
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-bold text-slate-600">عروض خاصة بهذه الصفحة (اختياري)</span>
