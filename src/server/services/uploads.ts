@@ -15,21 +15,61 @@ const TYPES: Record<string, string> = {
 const BUCKET = process.env.SUPABASE_STORAGE_BUCKET || "store-images";
 let bucketReady = false;
 
+/** Direct-to-storage uploads (browser → Supabase) can be this big: full-resolution landing images. */
+const DIRECT_MAX = 25 * 1024 * 1024;
+
+function supa() {
+  const base = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)?.replace(/\/$/, "");
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  if (!base || !secret) return null;
+  return { base, auth: { Authorization: `Bearer ${secret}`, apikey: secret } };
+}
+
+/** Create the public bucket on first use, and make sure it accepts large images. */
+async function ensureBucket(base: string, auth: Record<string, string>) {
+  if (bucketReady) return;
+  const cfg = { public: true, file_size_limit: DIRECT_MAX, allowed_mime_types: Object.keys(TYPES) };
+  const res = await fetch(`${base}/storage/v1/bucket`, {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ id: BUCKET, name: BUCKET, ...cfg }),
+  });
+  if (!res.ok && res.status !== 400 && res.status !== 409) throw new Error(`Supabase Storage: ${res.status} ${await res.text()}`);
+  if (!res.ok) {
+    // already exists: raise its size limit (older buckets were created with 8 MB)
+    await fetch(`${base}/storage/v1/bucket/${BUCKET}`, { method: "PUT", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(cfg) }).catch(() => {});
+  }
+  bucketReady = true;
+}
+
+const newKey = (ext: string) => {
+  const now = new Date();
+  return `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}/${randomBytes(8).toString("hex")}.${ext}`;
+};
+
+/**
+ * A one-time signed URL so the browser uploads the original file straight to Supabase Storage,
+ * untouched (no resizing, no recompression, no 4.5 MB Vercel request limit).
+ * Returns null when Supabase Storage isn't configured; the caller then falls back to /admin/uploads.
+ */
+export async function signUpload(type: string, size: number) {
+  const s = supa();
+  if (!s) return null;
+  const ext = TYPES[type];
+  if (!ext) throw badRequest("نوع الملف غير مدعوم (jpg, png, webp, gif, avif)");
+  if (size > DIRECT_MAX) throw badRequest("حجم الصورة أكبر من 25 ميغابايت");
+  await ensureBucket(s.base, s.auth);
+  const key = newKey(ext);
+  const res = await fetch(`${s.base}/storage/v1/object/upload/sign/${BUCKET}/${key}`, { method: "POST", headers: { ...s.auth, "Content-Type": "application/json" }, body: "{}" });
+  if (!res.ok) throw new Error(`Supabase Storage: ${res.status} ${await res.text()}`);
+  const { url } = (await res.json()) as { url: string };
+  return { uploadUrl: `${s.base}/storage/v1${url}`, publicUrl: `${s.base}/storage/v1/object/public/${BUCKET}/${key}` };
+}
+
 /** Upload to Supabase Storage (set up by the Vercel ↔ Supabase integration). Creates a public bucket on first use. */
 async function supabaseUpload(key: string, bytes: Buffer, type: string) {
-  const base = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)!.replace(/\/$/, "");
-  const secret = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY)!;
-  const auth = { Authorization: `Bearer ${secret}`, apikey: secret };
-  if (!bucketReady) {
-    const res = await fetch(`${base}/storage/v1/bucket`, {
-      method: "POST",
-      headers: { ...auth, "Content-Type": "application/json" },
-      body: JSON.stringify({ id: BUCKET, name: BUCKET, public: true, file_size_limit: MAX_BYTES, allowed_mime_types: Object.keys(TYPES) }),
-    });
-    // 400/409 = already exists
-    if (!res.ok && res.status !== 400 && res.status !== 409) throw new Error(`Supabase Storage: ${res.status} ${await res.text()}`);
-    bucketReady = true;
-  }
+  const { base, auth } = supa()!;
+  await ensureBucket(base, auth);
   const res = await fetch(`${base}/storage/v1/object/${BUCKET}/${key}`, {
     method: "POST",
     headers: { ...auth, "Content-Type": type, "Cache-Control": "31536000", "x-upsert": "false" },

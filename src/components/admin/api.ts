@@ -29,32 +29,69 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
 }
 
 /**
- * Shrink big photos in the browser before upload (max 2000px, WebP) so they stay
- * fast on mobile and under the server's 4.5 MB request limit.
+ * Fallback only (no direct storage upload): the server route is limited to 4.5 MB per request,
+ * so a file bigger than that is re-encoded at high quality, keeping up to 4096 px on the long side.
  */
-async function shrink(file: File): Promise<File> {
-  if (!file.type.startsWith("image/") || file.type === "image/gif" || file.size < 600_000) return file;
+async function fitForServer(file: File): Promise<File> {
+  if (!file.type.startsWith("image/") || file.type === "image/gif" || file.size <= 4_300_000) return file;
   try {
     const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const scale = Math.min(1, 4096 / Math.max(bmp.width, bmp.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(bmp.width * scale);
     canvas.height = Math.round(bmp.height * scale);
-    canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", 0.85));
-    if (!blob || blob.size >= file.size) return file;
-    return new File([blob], file.name.replace(/\.\w+$/, "") + ".webp", { type: "image/webp" });
+    const g = canvas.getContext("2d")!;
+    g.imageSmoothingQuality = "high";
+    g.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    for (const q of [0.95, 0.9, 0.85]) {
+      const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", q));
+      if (blob && blob.size <= 4_300_000) return new File([blob], file.name.replace(/\.\w+$/, "") + ".webp", { type: "image/webp" });
+    }
+    return file;
   } catch {
     return file;
   }
 }
 
+const OK_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
+
+/** iPhone HEIC photos aren't shown by browsers: convert to a full-size, high-quality JPEG. */
+async function toWebSafe(file: File): Promise<File> {
+  if (OK_TYPES.includes(file.type)) return file;
+  const bmp = await createImageBitmap(file);
+  const canvas = document.createElement("canvas");
+  canvas.width = bmp.width;
+  canvas.height = bmp.height;
+  canvas.getContext("2d")!.drawImage(bmp, 0, 0);
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.95));
+  if (!blob) throw new ApiClientError(400, "bad_image", "تعذر قراءة الصورة، استعمل JPG أو PNG");
+  return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+}
+
+/** Upload the original file straight to storage (full resolution, no recompression). Null if unavailable. */
+async function directUpload(f: File): Promise<string | null> {
+  const sign = await api<{ uploadUrl: string | null; publicUrl: string | null }>("/admin/uploads/sign", { method: "POST", json: { type: f.type, size: f.size } });
+  if (!sign.uploadUrl || !sign.publicUrl) return null;
+  const fd = new FormData();
+  fd.append("cacheControl", "31536000");
+  fd.append("", f);
+  const res = await fetch(sign.uploadUrl, { method: "PUT", body: fd, headers: { "x-upsert": "false" } });
+  if (!res.ok) throw new ApiClientError(res.status, "upload_failed", `فشل رفع الصورة (${res.status})`);
+  return sign.publicUrl;
+}
+
 /** Upload one file per request so several large photos never exceed the request size limit. */
 export async function uploadFiles(files: FileList | File[]): Promise<string[]> {
   const urls: string[] = [];
-  for (const f of Array.from(files)) {
+  for (let f of Array.from(files)) {
+    f = await toWebSafe(f);
+    const direct = await directUpload(f);
+    if (direct) {
+      urls.push(direct);
+      continue;
+    }
     const fd = new FormData();
-    fd.append("file", await shrink(f));
+    fd.append("file", await fitForServer(f));
     const res = await api<{ items: { url: string }[] }>("/admin/uploads", { method: "POST", body: fd });
     urls.push(...res.items.map((i) => i.url));
   }
