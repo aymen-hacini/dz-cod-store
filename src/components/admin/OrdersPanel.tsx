@@ -107,6 +107,20 @@ export function OrdersPanel() {
   const [reloadKey, setReloadKey] = useState(0);
   const load = useCallback(() => setReloadKey((k) => k + 1), []);
 
+  // New order rang in (see AdminAlerts): refresh the list right away.
+  useEffect(() => {
+    const on = () => load();
+    window.addEventListener("orders:new", on);
+    return () => window.removeEventListener("orders:new", on);
+  }, [load]);
+
+  // Opened from a notification: /admin/orders?open=123
+  useEffect(() => {
+    const id = Number(new URLSearchParams(window.location.search).get("open"));
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (id > 0) setOpenId(id);
+  }, []);
+
   useEffect(() => {
     let off = false;
     const p = new URLSearchParams(filterQs);
@@ -189,7 +203,8 @@ export function OrdersPanel() {
       />
 
       {/* status summary cards */}
-      <div className="grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-10 gap-2.5 mb-4">
+      {/* phones: one swipeable row; larger screens: a grid */}
+      <div className="no-scrollbar -mx-4 mb-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-3 pt-1 sm:mx-0 sm:grid sm:grid-cols-5 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-10 [&>*]:w-[30%] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:w-auto">
         {TABS.filter((s) => s !== "all").map((s) => (
           <StatusTile key={s} s={s as OrderStatus} active={status === s} count={counts?.[s]} onPick={() => setStatus(s)} />
         ))}
@@ -248,7 +263,18 @@ export function OrdersPanel() {
           </div>
         )}
 
-        <div className="overflow-x-auto">
+        {/* phones: one card per order with one-tap actions */}
+        <div className="md:hidden divide-y divide-slate-100">
+          {!data ? (
+            <Spinner />
+          ) : rows.length === 0 ? (
+            <Empty>لا توجد نتائج</Empty>
+          ) : (
+            rows.map((r) => <OrderCard key={r.id} r={r} onOpen={() => setOpenId(r.id)} onStatus={(s) => setRowStatus(r.id, s)} onShip={() => setShipFor([r.id])} />)
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-slate-500 text-xs">
               <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-right [&>th]:font-bold [&>th]:whitespace-nowrap">
@@ -524,5 +550,53 @@ function StatusTile({ s, active, count, onPick }: { s: OrderStatus; active: bool
       </div>
       <div className="tile-count mt-1 text-xl font-extrabold num">{count ?? "–"}</div>
     </button>
+  );
+}
+
+/** Order as a card for the phone app: call / WhatsApp / confirm / cancel in one tap. */
+function OrderCard({ r, onOpen, onStatus, onShip }: { r: OrderRow; onOpen: () => void; onStatus: (s: OrderStatus) => void; onShip: () => void }) {
+  const waiting = r.status === "pending" || r.status === "callback";
+  const btn = "flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-bold active:scale-[.97] transition";
+  return (
+    <div className="p-3.5" onClick={onOpen}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="font-extrabold text-ink truncate">{r.customerName}</span>
+            <span className="text-xs text-slate-400 num">#{r.id}</span>
+          </div>
+          <div className="text-xs text-slate-500">
+            {r.wilayaName}
+            {r.communeName ? ` / ${r.communeName}` : ""} · {r.deliveryType === "desk" ? "مكتب" : "منزل"} · {formatDate(r.createdAt)}
+          </div>
+        </div>
+        <StatusBadge s={r.status} />
+      </div>
+      <div className="mt-2 flex items-end justify-between gap-3">
+        <div className="min-w-0 text-[13px] text-slate-600 line-clamp-2">{r.products}</div>
+        <div className="shrink-0 text-lg font-black text-ink">{dzd(r.total)}</div>
+      </div>
+      <RiskBadge score={r.riskScore} reasons={r.riskReasons} />
+      {r.callAttempts > 0 && <div className="mt-1 text-[11px] text-sky-700">محاولات الاتصال: {r.callAttempts}</div>}
+      <div className="mt-3 flex gap-2" onClick={(e) => e.stopPropagation()}>
+        <a href={`tel:${r.phone}`} className={cx(btn, "bg-brand text-white")}>
+          <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" /></svg>
+          اتصال
+        </a>
+        <a href={waLink(r.phone)} target="_blank" rel="noreferrer" className={cx(btn, "bg-[#25d366] text-white")}>واتساب</a>
+      </div>
+      {waiting && (
+        <div className="mt-2 flex gap-2" onClick={(e) => e.stopPropagation()}>
+          <button type="button" onClick={() => onStatus("confirmed")} className={cx(btn, "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200")}>✓ تأكيد</button>
+          <button type="button" onClick={() => onStatus("callback")} className={cx(btn, "bg-sky-50 text-sky-700 ring-1 ring-sky-200")}>↻ لم يرد</button>
+          <button type="button" onClick={() => onStatus("cancelled")} className={cx(btn, "bg-rose-50 text-rose-700 ring-1 ring-rose-200")}>✕ إلغاء</button>
+        </div>
+      )}
+      {r.status === "confirmed" && !r.carrier && (
+        <div className="mt-2" onClick={(e) => e.stopPropagation()}>
+          <button type="button" onClick={onShip} className={cx(btn, "w-full bg-ink text-white")}>إرسال لشركة الشحن</button>
+        </div>
+      )}
+    </div>
   );
 }

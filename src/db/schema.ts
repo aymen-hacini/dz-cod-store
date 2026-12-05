@@ -284,3 +284,20 @@ export const blacklist = pgTable(
   },
   (t) => [uniqueIndex("blacklist_kind_value_idx").on(t.kind, t.value)],
 );
+
+/** Web Push subscriptions of admin devices (iPhone home screen app, browsers) for new-order alerts. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: serial("id").primaryKey(),
+    adminId: integer("admin_id")
+      .notNull()
+      .references(() => admins.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    userAgent: text("user_agent"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("push_endpoint_idx").on(t.endpoint)],
+);

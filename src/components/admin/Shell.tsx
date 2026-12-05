@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { ToastProvider, cx } from "./ui";
 import { api } from "./api";
+import { AlertsButton, useOrderAlerts } from "./AdminAlerts";
 
 const NAV: { href: string; label: string; icon: string; soon?: boolean }[] = [
   { href: "/admin", label: "الرئيسية", icon: "◧" },
@@ -53,16 +54,20 @@ export function AdminShell({ children, adminName }: { children: React.ReactNode;
 
   return (
     <ToastProvider>
+      <AlertsRunner />
       <div className="min-h-screen bg-background lg:flex">
         <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-ink text-slate-300 lg:flex">
-          <div className="flex h-16 items-center gap-2 border-b border-white/10 px-5 font-extrabold text-white"><span className="size-3 rounded-[4px] bg-brand" aria-hidden />لوحة التحكم</div>
+          <div className="flex h-16 items-center gap-2 border-b border-white/10 px-5 font-extrabold text-white"><span className="size-3 rounded-[4px] bg-brand" aria-hidden />لوحة التحكم<span className="ms-auto"><AlertsButton dark /></span></div>
           <div className="flex-1 overflow-y-auto">{nav}</div>
           <Footer name={adminName} />
         </aside>
-        <div className="lg:hidden sticky top-0 z-40 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4">
+        <div className="lg:hidden sticky top-0 z-40 flex h-14 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur [padding-top:env(safe-area-inset-top)] box-content">
           <button onClick={() => setOpen(true)} className="text-2xl" aria-label="القائمة">☰</button>
           <span className="font-extrabold">لوحة التحكم</span>
-          <Link href="/" target="_blank" className="text-xs text-slate-500">المتجر ↗</Link>
+          <div className="flex items-center gap-1">
+            <AlertsButton />
+            <Link href="/" target="_blank" className="text-xs text-slate-500">المتجر ↗</Link>
+          </div>
         </div>
         {open && (
           <div className="lg:hidden fixed inset-0 z-50 bg-black/40" onClick={() => setOpen(false)}>
@@ -100,4 +105,10 @@ function Footer({ name }: { name: string }) {
       </div>
     </div>
   );
+}
+
+/** Watches for new orders while the admin is open and rings the cash register. */
+function AlertsRunner() {
+  useOrderAlerts();
+  return null;
 }

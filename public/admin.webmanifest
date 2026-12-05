@@ -1,0 +1,19 @@
+{
+  "name": "لوحة تحكم المتجر",
+  "short_name": "طلباتي",
+  "description": "الطلبات، التأكيد، والإشعارات عند كل طلب جديد",
+  "lang": "ar",
+  "dir": "rtl",
+  "id": "/admin",
+  "start_url": "/admin/orders?source=app",
+  "scope": "/admin",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f6fb",
+  "theme_color": "#0a1a3f",
+  "icons": [
+    { "src": "/icons/admin-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/admin-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/admin-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

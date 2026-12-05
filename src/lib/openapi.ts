@@ -380,6 +380,19 @@ export function openapiSpec(baseUrl: string) {
       "/admin/landing-pages/ai/image": {
         post: { tags: ["Admin: Catalog"], ...admin, summary: "Design one vertical 9:16 poster of the product with Gemini's image model", description: "Uses the product photos as reference so the product looks like the real one. Model gemini-3.1-flash-image (override with GEMINI_IMAGE_MODEL); image generation needs billing enabled on the Gemini key. Returns {url} of the saved image.", requestBody: body({ type: "object", properties: { productId: { type: "integer" }, visual: { type: "object", properties: { role: { type: "string", enum: ["hero", "benefit", "detail", "offer"] }, scene: { type: "string" }, overlay: { type: "string" } }, required: ["role", "scene"] }, withText: { type: "boolean" }, color: { type: "string" } }, required: ["productId", "visual"] }), responses: { "200": json({ type: "object", properties: { url: { type: "string" } } }) } },
       },
+      "/admin/push": {
+        get: { tags: ["Admin: Notifications"], ...admin, summary: "VAPID public key for Web Push, and how many devices this admin subscribed", responses: { "200": json({ type: "object", properties: { publicKey: { type: "string" }, devices: { type: "integer" } } }) } },
+      },
+      "/admin/push/subscription": {
+        post: { tags: ["Admin: Notifications"], ...admin, summary: "Subscribe this device to new-order notifications", requestBody: body({ type: "object", properties: { endpoint: { type: "string" }, keys: { type: "object", properties: { p256dh: { type: "string" }, auth: { type: "string" } } } }, required: ["endpoint", "keys"] }), responses: { "201": json({}) } },
+        delete: { tags: ["Admin: Notifications"], ...admin, summary: "Unsubscribe a device", requestBody: body({ type: "object", properties: { endpoint: { type: "string" } }, required: ["endpoint"] }), responses: { "200": json({}) } },
+      },
+      "/admin/push/test": {
+        post: { tags: ["Admin: Notifications"], ...admin, summary: "Send a test notification to this admin's devices", responses: { "200": json({ type: "object", properties: { sent: { type: "integer" }, failed: { type: "integer" } } }) } },
+      },
+      "/admin/orders/latest": {
+        get: { tags: ["Admin: Orders"], ...admin, summary: "Newest order id (the open admin app polls it to ring for new orders)", responses: { "200": json({ type: "object", properties: { id: { type: "integer" }, total: { type: "integer" }, customerName: { type: "string" } } }) } },
+      },
       "/admin/pixels/test": {
         post: { tags: ["Admin: Integrations"], ...admin, summary: "Send a server-side test event to the pixels of a product / landing page (or the store-wide ones)", requestBody: body({ type: "object", properties: { productId: { type: "integer" }, landingPageId: { type: "integer" } } }), responses: { "200": json({}) } },
       },

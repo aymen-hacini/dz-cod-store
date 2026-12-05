@@ -8,7 +8,7 @@ import { dzd } from "@/lib/format";
 import { STATUS_LABELS, type OrderStatus } from "@/lib/status";
 import { getIntegrations, type Integrations } from "./integrations";
 
-async function orderSnapshot(id: number) {
+export async function orderSnapshot(id: number) {
   const [o] = await db
     .select({
       id: t.orders.id,
@@ -123,6 +123,7 @@ export async function onOrderCreated(id: number, siteUrl?: string) {
   const [cfg, o] = await Promise.all([getIntegrations(), orderSnapshot(id)]);
   if (!o) return;
   const jobs: Promise<unknown>[] = [];
+  jobs.push(import("./push").then((m) => m.pushNewOrder(id)));
   if (cfg.telegram.enabled && botToken(cfg.telegram) && cfg.telegram.chatId) jobs.push(sendTelegram(cfg.telegram, telegramText(o, siteUrl)));
   if (cfg.sheets.enabled && cfg.sheets.webhookUrl) {
     jobs.push(postToSheet(cfg.sheets.webhookUrl, { event: "order", order: sheetRow(o) }).then(() => db.update(t.orders).set({ sheetSyncedAt: new Date() }).where(eq(t.orders.id, id))));

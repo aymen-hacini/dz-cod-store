@@ -198,3 +198,13 @@ The draft includes `visuals`: 4 poster briefs (hero, benefit, detail, offer). `P
 
 ### Stop desk communes (DHD)
 `GET /api/v1/locations/wilayas/{code}/communes` adds `desk: true|false` to each commune when DHD is connected, from ECOTRACK `get/communes` (`has_stop_desk`), cached 6 hours. The checkout lists only `desk: true` communes for stop desk delivery and hides stop desk in wilayas where DHD has none. Without DHD, `desk` is left out and every commune is shown.
+
+### Admin phone app and new-order alerts
+The admin is installable as a home screen app ("طلباتي"): `public/admin.webmanifest`, service worker `public/admin-sw.js` (scope `/admin/`). On iPhone, open the admin in Safari, Share, Add to Home Screen (iOS 16.4+), then tap the bell to turn on notifications.
+
+- `GET /api/v1/admin/push` returns the VAPID public key (generated on first use, stored in settings) and this admin's device count.
+- `POST /api/v1/admin/push/subscription` saves `PushSubscription.toJSON()`; `DELETE` with `{"endpoint"}` removes it.
+- `POST /api/v1/admin/push/test` sends a test banner to this admin's devices.
+- `GET /api/v1/admin/orders/latest` returns the newest order id; the open app polls it every 15 s and plays a cash register sound for new orders.
+
+Every new checkout order sends a push to all subscribed devices (dead subscriptions are removed). iOS plays its default notification sound for web push; the cash register sound plays while the app is open. Optional `PUSH_CONTACT` (mailto: or https:) overrides the VAPID contact.
