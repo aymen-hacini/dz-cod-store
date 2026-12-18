@@ -1,3 +1,4 @@
+import { Img } from "@/components/Img";
 import Link from "next/link";
 import { BannerSlider } from "@/components/store/BannerSlider";
 import { ProductCard } from "@/components/store/ProductCard";
@@ -24,8 +25,7 @@ export default async function Home() {
               <Link key={c.id} href={`/c/${c.slug}`} className="group text-center">
                 <div className="grid aspect-square place-items-center overflow-hidden rounded-full bg-brand-soft ring-2 ring-transparent transition group-hover:ring-brand">
                   {c.image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={c.image} alt={c.name} className="size-full object-cover" />
+                    <Img src={c.image} alt={c.name} sizes="(min-width: 640px) 160px, 33vw" loading="lazy" className="size-full object-cover" />
                   ) : (
                     <span className="text-3xl font-extrabold text-brand/40">{c.name.slice(0, 1)}</span>
                   )}

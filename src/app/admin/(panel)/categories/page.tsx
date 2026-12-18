@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/Img";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/components/admin/api";
 import { Button, Card, Empty, Input, Label, Modal, PageHeader, Spinner, Toggle, useToast } from "@/components/admin/ui";
@@ -36,8 +37,7 @@ export default function Categories() {
           <div className="divide-y divide-slate-100">
             {rows.map((c) => (
               <div key={c.id} className="flex items-center gap-3 p-3">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {c.image ? <img src={c.image} alt="" className="size-10 rounded-lg object-cover" /> : <span className="size-10 rounded-lg bg-slate-100" />}
+                {c.image ? <Img src={c.image} sizes="40px" loading="lazy" className="size-10 rounded-lg object-cover" /> : <span className="size-10 rounded-lg bg-slate-100" />}
                 <div className="flex-1">
                   <div className="font-bold">{c.name} {!c.active && <span className="text-xs text-slate-400">(مخفي)</span>}</div>
                   <div className="text-xs text-slate-500" dir="ltr">/c/{c.slug} · {c.productCount} منتج</div>

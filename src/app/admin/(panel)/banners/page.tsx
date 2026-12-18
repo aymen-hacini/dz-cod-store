@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/Img";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/components/admin/api";
 import { Button, Card, Empty, Input, Label, Modal, PageHeader, Spinner, Toggle, useToast } from "@/components/admin/ui";
@@ -36,8 +37,7 @@ export default function Banners() {
           <div className="grid sm:grid-cols-2 gap-3 p-3">
             {rows.map((b) => (
               <div key={b.id} className="rounded-xl border border-slate-200 overflow-hidden">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={b.image} alt="" className="w-full h-36 object-cover" />
+                <Img src={b.image} sizes="(min-width: 640px) 50vw, 100vw" loading="lazy" className="w-full h-36 object-cover" />
                 <div className="flex items-center justify-between p-2 text-sm">
                   <span className="font-bold truncate">{b.title || "بدون عنوان"} {!b.active && <span className="text-xs text-slate-400">(مخفي)</span>}</span>
                   <span className="flex gap-1">

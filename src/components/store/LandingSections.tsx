@@ -1,4 +1,6 @@
 import type { LandingContent } from "@/db/schema";
+import { Img } from "@/components/Img";
+import { SIZES } from "@/lib/images";
 
 /**
  * Landing page story. Text written by the AI builder (or by hand) is woven between the page
@@ -12,14 +14,16 @@ const Check = () => (
   </svg>
 );
 
-function Poster({ src, alt, eager, bleed }: { src?: string; alt: string; eager?: boolean; bleed?: boolean }) {
+/** `hero`: the first image, the one the visitor sees first: fetched before anything else. The rest load as the visitor scrolls. */
+function Poster({ src, alt, hero, bleed }: { src?: string; alt: string; hero?: boolean; bleed?: boolean }) {
   if (!src) return null;
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
+    <Img
       src={src}
       alt={alt}
-      loading={eager ? "eager" : "lazy"}
+      sizes={SIZES.column}
+      loading={hero ? "eager" : "lazy"}
+      fetchPriority={hero ? "high" : undefined}
       className={bleed ? "block w-full" : "block w-full rounded-[28px] shadow-[0_24px_48px_-28px_rgb(10_26_63/0.55)]"}
     />
   );
@@ -49,7 +53,7 @@ export function LandingStory({ c, images, headline, title, cta }: { c: LandingCo
       <>
         {headline && <h1 className="px-4 pt-6 pb-3 text-center text-2xl font-extrabold leading-snug text-ink">{headline}</h1>}
         {images.map((src, i) => (
-          <Poster key={src + i} src={src} alt={i === 0 ? title : ""} eager={i < 2} bleed />
+          <Poster key={src + i} src={src} alt={i === 0 ? title : ""} hero={i === 0} bleed />
         ))}
       </>
     );
@@ -59,7 +63,7 @@ export function LandingStory({ c, images, headline, title, cta }: { c: LandingCo
     <div className="pb-4">
       {/* hero: poster full width, headline card pulled up over its bottom edge */}
       <header>
-        <Poster src={hero} alt={title} eager bleed />
+        <Poster src={hero} alt={title} hero bleed />
         <div className={`relative z-10 mx-4 rounded-[28px] bg-white px-5 pb-6 pt-6 text-center shadow-[0_20px_50px_-24px_rgb(10_26_63/0.45)] ring-1 ring-slate-100 ${hero ? "-mt-16" : "mt-5"}`}>
           {headline && <h1 className="text-[1.75rem] font-black leading-[1.35] text-ink text-balance">{headline}</h1>}
           {c.subheadline && <p className="mx-auto mt-3 max-w-md text-[1.05rem] leading-relaxed text-slate-600">{c.subheadline}</p>}

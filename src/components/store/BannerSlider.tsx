@@ -1,5 +1,13 @@
 "use client";
+import { Img } from "@/components/Img";
+import { responsiveImg } from "@/lib/images";
 import { useEffect, useRef, useState } from "react";
+
+/** Phone banner: a resized copy too (the <source> has no fallback of its own, so only when it can be optimized). */
+const mobileSource = (src: string) => {
+  const r = responsiveImg(src, "100vw");
+  return { srcSet: r.srcSet ?? r.src, sizes: r.sizes };
+};
 
 type Banner = { id: number; title: string | null; image: string; mobileImage: string | null; link: string | null };
 
@@ -32,11 +40,11 @@ export function BannerSlider({ banners }: { banners: Banner[] }) {
           if (idx !== i) setI(idx);
         }}
       >
-        {banners.map((b) => {
+        {banners.map((b, idx) => {
           const img = (
             <picture>
-              {b.mobileImage && <source media="(max-width: 640px)" srcSet={b.mobileImage} />}
-              <img src={b.image} alt={b.title ?? ""} className="w-full h-[52vw] max-h-[460px] object-cover" />
+              {b.mobileImage && <source media="(max-width: 640px)" {...mobileSource(b.mobileImage)} />}
+              <Img src={b.image} alt={b.title ?? ""} sizes="(min-width: 1152px) 1120px, 100vw" loading={idx === 0 ? "eager" : "lazy"} className="w-full h-[52vw] max-h-[460px] object-cover" />
             </picture>
           );
           return (

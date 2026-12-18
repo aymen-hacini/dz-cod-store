@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/Img";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/components/admin/api";
@@ -43,8 +44,7 @@ export default function Products() {
                 <tr key={p.id} className="border-t border-slate-100 [&>td]:px-3 [&>td]:py-2">
                   <td>
                     <Link href={`/admin/products/${p.id}`} className="flex items-center gap-3 hover:underline">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {p.images[0] ? <img src={p.images[0]} alt="" className="size-11 rounded-lg object-cover" /> : <span className="size-11 rounded-lg bg-slate-100" />}
+                      {p.images[0] ? <Img src={p.images[0]} sizes="44px" loading="lazy" className="size-11 rounded-lg object-cover" /> : <span className="size-11 rounded-lg bg-slate-100" />}
                       <span className="font-bold">{p.name}{p.featured && <span className="ms-2 text-xs text-amber-600">★</span>}</span>
                     </Link>
                   </td>

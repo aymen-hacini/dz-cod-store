@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { dzd } from "@/lib/format";
+import { Img } from "@/components/Img";
 
 export type CardProduct = {
   id: number;
@@ -17,8 +18,7 @@ export function ProductCard({ p }: { p: CardProduct }) {
     <Link href={`/products/${p.slug}`} className="group flex flex-col rounded-[24px] bg-white p-2 ring-1 ring-slate-200/70 transition hover:ring-brand/40">
       <div className="relative aspect-square overflow-hidden rounded-[18px] bg-slate-100">
         {p.images[0] && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={p.images[0]} alt={p.name} loading="lazy" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+          <Img src={p.images[0]} alt={p.name} sizes="(min-width: 1024px) 280px, (min-width: 640px) 33vw, 50vw" loading="lazy" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
         )}
         {off > 0 && <span className="absolute right-2 top-2 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-extrabold text-ink">-{off}%</span>}
         {!p.inStock && <span className="absolute inset-x-2 bottom-2 rounded-full bg-white/90 py-1 text-center text-xs font-bold text-slate-700">نفدت الكمية</span>}
