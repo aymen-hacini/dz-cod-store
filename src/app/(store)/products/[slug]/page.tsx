@@ -1,3 +1,5 @@
+import { Img } from "@/components/Img";
+import { SIZES } from "@/lib/images";
 import { notFound } from "next/navigation";
 import { Gallery } from "@/components/store/Gallery";
 import { OrderForm } from "@/components/store/OrderForm";
@@ -62,8 +64,7 @@ export default async function ProductPage({ params }: Props) {
       {p.contentImages.length > 0 && (
         <section className="mx-auto mt-8 max-w-xl overflow-hidden sm:rounded-[28px]">
           {p.contentImages.map((src, i) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={src + i} src={src} alt="" loading={i < 2 ? "eager" : "lazy"} className="w-full block" />
+            <Img key={src + i} src={src} sizes={SIZES.column} loading="lazy" className="w-full block" />
           ))}
         </section>
       )}

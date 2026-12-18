@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/Img";
 import { useRef, useState } from "react";
 import { uploadFiles } from "./api";
 import { useToast, cx } from "./ui";
@@ -36,8 +37,7 @@ export function ImagesInput({ value, onChange, max, tall }: { value: string[]; o
       <div className="flex flex-wrap gap-2">
         {value.map((src, i) => (
           <div key={src + i} className={cx("relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-100", tall ? "w-20 h-32" : "size-24")}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} alt="" className="size-full object-cover" />
+            <Img src={src} sizes="96px" className="size-full object-cover" />
             {i === 0 && !tall && <span className="absolute top-1 right-1 rounded bg-black/70 px-1 text-[10px] text-white">رئيسية</span>}
             <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/60 opacity-0 group-hover:opacity-100 transition text-white text-xs">
               <button type="button" className="px-1.5 py-1" onClick={() => move(i, -1)} aria-label="قبل">→</button>
