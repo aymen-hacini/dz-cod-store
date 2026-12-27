@@ -76,7 +76,8 @@ export async function pushAll(p: Payload, adminId?: number) {
           vapidDetails: { subject, publicKey: v.publicKey, privateKey: v.privateKey },
           TTL: 6 * 3600,
           urgency: "high",
-          topic: p.tag?.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) || undefined,
+          // No Topic header: Apple rejects topics that aren't valid base64url (e.g. "order-100", 9 chars)
+          // with 400 BadWebPushTopic. The notification tag already replaces an older banner for the same order.
         });
         sent++;
       } catch (e) {
