@@ -697,7 +697,7 @@ export async function syncShipments(opts: { onlyIfOlderThanMin?: number } = {}) 
     .select({ id: t.orders.id, status: t.orders.status, carrier: t.orders.carrier, trackingNumber: t.orders.trackingNumber, carrierStatus: t.orders.carrierStatus })
     .from(t.orders)
     .where(and(inArray(t.orders.status, TRACKED), sql`${t.orders.trackingNumber} is not null`, inArray(t.orders.carrier, INTEGRATED)))
-    .orderBy(t.orders.carrierSyncedAt)
+    .orderBy(sql`${t.orders.carrierSyncedAt} asc nulls first`)
     .limit(500);
 
   let updated = 0;

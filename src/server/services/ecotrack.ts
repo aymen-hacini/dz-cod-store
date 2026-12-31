@@ -263,8 +263,7 @@ export async function label(cfg: EcotrackCfg, tracking: string) {
 /** Status history of one parcel, newest first. */
 export async function history(cfg: EcotrackCfg, tracking: string) {
   const data = await ecoFetch(cfg, "get/tracking/info", { query: { tracking } });
-  const row = keyedRows(data)[0]?.[1] ?? (data as Record<string, unknown>);
-  return activities(row)
+  return activities(parcelRow(data, tracking))
     .map((a) => ({ status: String(a.status ?? a.content ?? ""), date: `${a.date ?? ""} ${a.time ?? ""}`.trim(), place: a.station ?? a.wilaya ?? null }))
     .filter((a) => a.status)
     .reverse();
@@ -296,28 +295,64 @@ function activities(row: Record<string, unknown> | undefined) {
   return statusKey(acts[acts.length - 1]) === CREATED && statusKey(acts[0]) !== CREATED ? [...acts].reverse() : acts;
 }
 
-function keyedRows(data: unknown): [string, Record<string, unknown>][] {
-  const d = data && typeof data === "object" && "data" in data ? (data as { data: unknown }).data : data;
-  if (Array.isArray(d)) return d.filter((r) => r && typeof r === "object" && "tracking" in r).map((r) => [String(r.tracking), r]);
-  if (d && typeof d === "object") {
-    return Object.entries(d as Record<string, unknown>)
-      .filter(([, v]) => v && typeof v === "object")
-      .map(([k, v]) => [String((v as { tracking?: unknown }).tracking ?? k), v as Record<string, unknown>]);
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * Find one parcel's record in a get/tracking/info reply. ECOTRACK answers with the parcel itself
+ * ({recipientName, ..., activity: [...]}), sometimes wrapped in {data}, keyed by tracking, or in a list.
+ */
+function parcelRow(data: unknown, tracking: string): Record<string, unknown> | undefined {
+  const d = isObj(data) && "data" in data && data.activity === undefined ? data.data : data;
+  if (Array.isArray(d)) {
+    const rows = d.filter(isObj);
+    return rows.find((r) => String(r.tracking ?? "").toUpperCase() === tracking.toUpperCase()) ?? rows.find((r) => Array.isArray(r.activity));
   }
-  return [];
+  if (!isObj(d)) return undefined;
+  if (Array.isArray(d.activity)) return d;
+  const keyed = Object.entries(d).find(([k]) => k.toUpperCase() === tracking.toUpperCase())?.[1];
+  return isObj(keyed) ? keyed : undefined;
 }
 
-/** Latest status of up to N parcels (100 per request). */
+/** Shape of a reply, for the logs: field names and the last events, nothing about the customer. */
+function shape(data: unknown, row: Record<string, unknown> | undefined) {
+  const top = isObj(data) ? Object.keys(data).slice(0, 15).join(",") : Array.isArray(data) ? `array(${data.length})` : typeof data;
+  const ev = activities(row).slice(-3).map((a) => `${a.status ?? "?"}@${a.date ?? ""} ${a.time ?? ""}`.trim());
+  return `top=[${top}] row=[${row ? Object.keys(row).slice(0, 15).join(",") : "none"}] last=[${ev.join(" | ")}]`;
+}
+
+/** Parcels checked per run: get/tracking/info is one call per parcel and the API allows 50 calls a minute. */
+const PER_RUN = 40;
+
+/**
+ * Latest status of the given parcels, one get/tracking/info call each (the bulk get/trackings/info
+ * answered only the first "received" event). Callers pass the parcels checked longest ago first;
+ * the rest are picked up on the next run.
+ */
 export async function track(cfg: EcotrackCfg, trackings: string[]): Promise<TrackResult[]> {
   const out: TrackResult[] = [];
-  for (let i = 0; i < trackings.length; i += 100) {
-    const data = await ecoFetch(cfg, "get/trackings/info", { query: { "trackings[]": trackings.slice(i, i + 100) } });
-    for (const [tracking, row] of keyedRows(data)) {
-      const acts = activities(row);
-      const latest = acts.filter((a) => statusKey(a) !== NOTE).pop() ?? acts[acts.length - 1];
-      const raw = String(latest?.status ?? row.status ?? row.last_status ?? "");
-      if (raw) out.push({ tracking, raw, state: normalizeStatus(raw) });
+  let logged = false;
+  for (const tracking of trackings.slice(0, PER_RUN)) {
+    let data: unknown;
+    try {
+      data = await ecoFetch(cfg, "get/tracking/info", { query: { tracking } });
+    } catch (e) {
+      // A bad token or the rate limit stops the run; one unknown parcel does not.
+      if (e instanceof ApiError && (e.code === "carrier_auth" || e.code === "carrier_rate_limited" || e.code === "carrier_unreachable")) {
+        if (out.length) break;
+        throw e;
+      }
+      continue;
     }
+    const row = parcelRow(data, tracking);
+    if (!logged) {
+      console.log(`[dhd] tracking reply ${tracking}: ${shape(data, row)}`);
+      logged = true;
+    }
+    if (!row) continue;
+    const acts = activities(row);
+    const latest = acts.filter((a) => statusKey(a) !== NOTE).pop() ?? acts[acts.length - 1];
+    const raw = String(latest?.status ?? "");
+    if (raw) out.push({ tracking, raw, state: normalizeStatus(raw) });
   }
   return out;
 }
