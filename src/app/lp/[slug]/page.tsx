@@ -2,9 +2,8 @@ import { notFound } from "next/navigation";
 import { OrderForm } from "@/components/store/OrderForm";
 import { StickyOrderBar } from "@/components/store/StickyOrderBar";
 import { TrustBadges } from "@/components/store/Footer";
-import { getLandingBySlug } from "@/server/services/catalog";
-import { getSettings } from "@/server/services/settings";
-import { brandStyle, formWilayas } from "@/lib/storefront";
+import { cachedFormWilayas, cachedLandingBySlug, cachedSettings } from "@/server/services/storefront-cache";
+import { brandStyle } from "@/lib/storefront";
 import { ProductPixels } from "@/components/store/StorePixels";
 import { TrackView } from "@/components/store/TrackView";
 import { LandingFaq, LandingStory } from "@/components/store/LandingSections";
@@ -12,7 +11,7 @@ import { LandingFaq, LandingStory } from "@/components/store/LandingSections";
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ slug: string }> };
-const load = (slug: string) => getLandingBySlug(decodeURIComponent(slug)).catch(() => null);
+const load = (slug: string) => cachedLandingBySlug(decodeURIComponent(slug)).catch(() => null);
 
 export async function generateMetadata({ params }: Props) {
   const lp = await load((await params).slug);
@@ -23,7 +22,7 @@ export async function generateMetadata({ params }: Props) {
 export default async function LandingPage({ params }: Props) {
   const lp = await load((await params).slug);
   if (!lp) notFound();
-  const [wilayas, settings] = await Promise.all([formWilayas(), getSettings()]);
+  const [wilayas, settings] = await Promise.all([cachedFormWilayas(), cachedSettings()]);
   const c = lp.content ?? {};
   return (
     <div style={brandStyle(settings.primaryColor)} className="bg-white pb-28">

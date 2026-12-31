@@ -3,14 +3,14 @@ import Link from "next/link";
 import { BannerSlider } from "@/components/store/BannerSlider";
 import { ProductCard } from "@/components/store/ProductCard";
 import { TrustBadges } from "@/components/store/Footer";
-import { listPublicBanners, listPublicCategories, listPublicProducts } from "@/server/services/catalog";
+import { cachedBanners, cachedCategories, cachedProducts } from "@/server/services/storefront-cache";
 
 export default async function Home() {
   const [banners, categories, featured, latest] = await Promise.all([
-    listPublicBanners(),
-    listPublicCategories(),
-    listPublicProducts({ featured: true, limit: 8 }),
-    listPublicProducts({ limit: 12 }),
+    cachedBanners(),
+    cachedCategories(),
+    cachedProducts({ featured: true, limit: 8 }),
+    cachedProducts({ limit: 12 }),
   ]);
   return (
     <div className="mx-auto max-w-6xl px-4 pt-4 space-y-10">

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { ZodError, type ZodType } from "zod";
 import { ApiError, unauthorized } from "./errors";
 import { getAdminFromRequest, type AdminIdentity } from "./auth";
@@ -52,6 +53,8 @@ export function route<P = Record<string, string>>(
       const admin = opts.auth ? await getAdminFromRequest(req) : null;
       if (opts.auth && !admin) throw unauthorized();
       const result = await fn({ req, params: (await ctx?.params) ?? ({} as P), admin });
+      // Any admin change (products, stock, banners, settings, order status) refreshes the cached storefront.
+      if (admin && req.method !== "GET") revalidateTag("storefront", { expire: 0 });
       if (result instanceof Response) return result;
       return NextResponse.json(result ?? { ok: true }, { status: opts.status ?? 200, headers: CORS_HEADERS });
     } catch (err) {

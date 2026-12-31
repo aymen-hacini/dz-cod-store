@@ -7,14 +7,12 @@ import { TrackView } from "@/components/store/TrackView";
 import { ProductPixels } from "@/components/store/StorePixels";
 import { StickyOrderBar } from "@/components/store/StickyOrderBar";
 import { TrustBadges } from "@/components/store/Footer";
-import { getProductBySlug } from "@/server/services/catalog";
-import { getSettings } from "@/server/services/settings";
-import { formWilayas } from "@/lib/storefront";
+import { cachedFormWilayas, cachedProductBySlug, cachedSettings } from "@/server/services/storefront-cache";
 import { dzd } from "@/lib/format";
 
 type Props = { params: Promise<{ slug: string }> };
 
-const load = (slug: string) => getProductBySlug(decodeURIComponent(slug)).catch(() => null);
+const load = (slug: string) => cachedProductBySlug(decodeURIComponent(slug)).catch(() => null);
 
 export async function generateMetadata({ params }: Props) {
   const p = await load((await params).slug);
@@ -25,7 +23,7 @@ export async function generateMetadata({ params }: Props) {
 export default async function ProductPage({ params }: Props) {
   const p = await load((await params).slug);
   if (!p) notFound();
-  const [wilayas, settings] = await Promise.all([formWilayas(), getSettings()]);
+  const [wilayas, settings] = await Promise.all([cachedFormWilayas(), cachedSettings()]);
   const off = p.comparePrice && p.comparePrice > p.price ? Math.round((1 - p.price / p.comparePrice) * 100) : 0;
 
   return (

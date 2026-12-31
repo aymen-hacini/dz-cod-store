@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ProductCard } from "@/components/store/ProductCard";
-import { getCategoryBySlug, listPublicProducts } from "@/server/services/catalog";
+import { cachedCategoryBySlug, cachedProducts } from "@/server/services/storefront-cache";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ page?: string }> };
 
 async function load(slug: string) {
-  return getCategoryBySlug(decodeURIComponent(slug)).catch(() => null);
+  return cachedCategoryBySlug(decodeURIComponent(slug)).catch(() => null);
 }
 
 export async function generateMetadata({ params }: Props) {
@@ -19,7 +19,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const page = Number((await searchParams).page ?? 1);
   const cat = await load(slug);
   if (!cat) notFound();
-  const res = await listPublicProducts({ categorySlug: cat.slug, page, limit: 24 });
+  const res = await cachedProducts({ categorySlug: cat.slug, page, limit: 24 });
   const pages = Math.ceil(res.total / res.limit);
   return (
     <div className="mx-auto max-w-6xl px-4 pt-6">
