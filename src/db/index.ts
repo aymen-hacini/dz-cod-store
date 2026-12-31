@@ -11,10 +11,13 @@ const client =
   globalForDb.pg ??
   postgres(conn.url, {
     ssl: conn.ssl,
-    // The Supabase session pooler allows only 15 clients for the whole project,
-    // so each serverless instance keeps at most 2 and releases them after 5s idle.
+    // Runs through the Supabase transaction pooler (see url.ts): a database connection is only
+    // taken while a query or transaction runs, so idle or paused instances hold none.
+    // One query in flight per connection: Supavisor hangs on pipelined queries in transaction mode.
     // No prepared statements or type introspection so it also works behind a pooler.
     max: 2,
+    max_pipeline: 1,
+    query_timeout: 20,
     prepare: false,
     fetch_types: false,
     idle_timeout: 5,
