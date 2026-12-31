@@ -270,12 +270,30 @@ export async function history(cfg: EcotrackCfg, tracking: string) {
     .reverse();
 }
 
-const stamp = (m: Record<string, unknown>) => Date.parse(`${m.date ?? ""} ${m.time ?? ""}`.trim().replace(/\//g, "-")) || 0;
+/** ECOTRACK dates come as "2026-12-30" or as "30/12/2026" / "30-12-2026", with an optional time. 0 = unreadable. */
+function stamp(m: Record<string, unknown>) {
+  let d = String(m.date ?? "").trim();
+  const time = String(m.time ?? "").trim();
+  const dmy = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(.*)$/.exec(d);
+  if (dmy) d = `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}${dmy[4]}`;
+  d = d.replace(/\//g, "-");
+  return Date.parse(time && !/[T ]\d/.test(d) ? `${d} ${time}` : d) || 0;
+}
 
+/** Every parcel's history starts with this event, which tells us the list's order when dates can't be read. */
+const CREATED = "order_information_received_by_carrier";
+const NOTE = "notification_on_order"; // a remark on the parcel, not a status
+const statusKey = (a: Record<string, unknown>) => String(a.status ?? "").trim().toLowerCase();
+
+/** A parcel's events, oldest first. */
 function activities(row: Record<string, unknown> | undefined) {
   if (!row) return [];
   const acts = Array.isArray(row.activity) ? (row.activity as Record<string, unknown>[]) : [];
-  return acts.length > 1 ? [...acts].sort((a, b) => stamp(a) - stamp(b)) : acts;
+  if (acts.length < 2) return acts;
+  const rows = acts.map((a, i) => ({ a, i, at: stamp(a) }));
+  if (rows.every((r) => r.at)) return rows.sort((x, y) => x.at - y.at || x.i - y.i).map((r) => r.a);
+  // Unreadable dates: keep the carrier's order, flipped if it lists the newest event first.
+  return statusKey(acts[acts.length - 1]) === CREATED && statusKey(acts[0]) !== CREATED ? [...acts].reverse() : acts;
 }
 
 function keyedRows(data: unknown): [string, Record<string, unknown>][] {
@@ -296,7 +314,7 @@ export async function track(cfg: EcotrackCfg, trackings: string[]): Promise<Trac
     const data = await ecoFetch(cfg, "get/trackings/info", { query: { "trackings[]": trackings.slice(i, i + 100) } });
     for (const [tracking, row] of keyedRows(data)) {
       const acts = activities(row);
-      const latest = acts[acts.length - 1];
+      const latest = acts.filter((a) => statusKey(a) !== NOTE).pop() ?? acts[acts.length - 1];
       const raw = String(latest?.status ?? row.status ?? row.last_status ?? "");
       if (raw) out.push({ tracking, raw, state: normalizeStatus(raw) });
     }
